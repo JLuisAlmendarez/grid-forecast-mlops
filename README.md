@@ -67,6 +67,7 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `src/feature_job` | El job: escribe en Redis y en Parquet |
 | `src/training` | Dataset, entrenamiento, backtesting y export a ONNX |
 | `infra/terraform/base` | Resource group, storage y permisos de datos |
+| `infra/terraform/aks-ephemeral` | Clúster de AKS, en su propio grupo. Cobra por hora: se enciende para usarlo y se destruye |
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
 | `k8s/local` | Argo CD y observabilidad en kind |
 

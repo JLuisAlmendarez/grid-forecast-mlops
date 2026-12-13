@@ -1,0 +1,2 @@
+# Copiar a terraform.tfvars, que Git ignora.
+subscription_id = "" # az account show --query id -o tsv
