@@ -22,7 +22,7 @@ def main() -> None:
         requests_per_minute=int(os.environ.get("REQUESTS_PER_MINUTE", "60")),
     )
     # La IP del cliente la resuelve api.app.client_ip.
-    uvicorn.run(app, host="0.0.0.0", port=8000, proxy_headers=False, server_header=False)
+    uvicorn.run(app, host="0.0.0.0", port=8001, proxy_headers=False, server_header=False)
 
 
 if __name__ == "__main__":
