@@ -2,7 +2,7 @@
 
 Un feature store pequeño para pronosticar la demanda eléctrica de 5 regiones de EE. UU. con 24 horas de anticipación, con datos que llegan cada hora.
 
-**Estado:** el cálculo de features y el `feature-job` funcionan en local. Faltan el despliegue en AKS, el modelo, la API y la observabilidad de la aplicación.
+**Estado:** el `feature-job` y el entrenamiento del modelo funcionan en local. Faltan la API, el registro en MLflow, el despliegue en AKS y la observabilidad de la aplicación.
 
 ## Cómo funciona hoy
 
@@ -25,7 +25,22 @@ uv run --env-file .env feature-job
 docker exec grid-redis redis-cli HGETALL features:region:ERCO
 ```
 
-La historia para entrenar (desde marzo de 2021) se descarga con `uv run --env-file .env download-history`.
+
+## Modelo
+
+Un solo `HistGradientBoostingRegressor` para las 5 regiones. Backtesting de 12 meses sucesivos (de diciembre de 2025 a noviembre de 2026), entrenando cada uno solo con lo anterior. MAPE, en las mismas horas para los tres:
+
+| Región | Modelo | Hace una semana a esta hora | Pronóstico oficial de la EIA |
+| --- | --- | --- | --- |
+| CISO | 3.60% | 7.58% | 8.93% |
+| ERCO | 3.07% | 7.74% | 1.80% |
+| MISO | 2.85% | 7.27% | 2.52% |
+| NYIS | 4.20% | 9.33% | 2.71% |
+| PJM | 3.50% | 8.71% | 3.50% |
+
+Mejora al menos 52% a la regla ingenua en cada región. Al pronóstico oficial lo supera en CISO y lo empata en PJM; en ERCO, MISO y NYIS el oficial es mejor. En NYIS, junio y julio pasan de 5%. El detalle por mes está en `reports/backtest.csv`.
+
+`UV_ENV_FILE=.env dvc repro` corre todo: descarga, features, entrenamiento, evaluación y export a ONNX. Los parámetros están en `params.yaml`. El export falla si alguna región no mejora 20% a la regla ingenua o si ONNX difiere de scikit-learn en más de 0.1%.
 
 ## Pruebas
 
@@ -50,6 +65,7 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `src/features` | Features y validaciones, como funciones puras que comparten el entrenamiento y el job |
 | `src/sources` | Clientes de EIA y Open-Meteo, y descarga de la historia |
 | `src/feature_job` | El job: escribe en Redis y en Parquet |
+| `src/training` | Dataset, entrenamiento, backtesting y export a ONNX |
 | `infra/terraform/azure` | Resource group, storage y permisos de datos |
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
 | `k8s/local` | Argo CD y observabilidad en kind |

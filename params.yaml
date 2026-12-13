@@ -1,0 +1,22 @@
+# Cambiar un valor vuelve a correr solo las etapas que dependen de él (dvc repro).
+history:
+  start: "2021-03-25" # primer día con pronósticos de temperatura emitidos 2 días antes
+  end: "2026-12-12"
+
+# Elegidos con los meses de 2024-12 a 2025-11, anteriores al backtesting.
+model:
+  loss: absolute_error
+  max_iter: 600
+  learning_rate: 0.05
+  max_leaf_nodes: 63
+  min_samples_leaf: 50
+  random_state: 0
+
+backtest:
+  first_month: "2025-12" # un año completo, para cubrir todas las estaciones
+  months: 12
+
+# El export falla si el modelo no cumple.
+validation:
+  min_improvement_over_naive: 0.20
+  max_onnx_relative_difference: 0.001

@@ -1,0 +1,59 @@
+stages:
+  download:
+    # Necesita EIA_API_KEY: UV_ENV_FILE=.env dvc repro
+    cmd: uv run download-history --start ${history.start} --end ${history.end}
+    deps:
+      - src/sources
+    params:
+      - history
+    outs:
+      - data/eia_history.parquet
+      - data/temperature_history.parquet
+  features:
+    cmd: uv run python -m training.dataset
+    deps:
+      - src/features
+      - src/training/dataset.py
+      - data/eia_history.parquet
+      - data/temperature_history.parquet
+    outs:
+      - data/training.parquet
+  train:
+    cmd: uv run python -m training.train
+    deps:
+      - src/features/matrix.py
+      - src/training/model.py
+      - src/training/train.py
+      - data/training.parquet
+    params:
+      - model
+    outs:
+      - models/model.joblib
+  evaluate:
+    cmd: uv run python -m training.evaluate
+    deps:
+      - src/features/matrix.py
+      - src/training/model.py
+      - src/training/evaluate.py
+      - data/training.parquet
+    params:
+      - model
+      - backtest
+    outs:
+      - reports/backtest.csv:
+          cache: false
+    metrics:
+      - metrics.json:
+          cache: false
+  export:
+    cmd: uv run python -m training.export
+    deps:
+      - src/training/export.py
+      - models/model.joblib
+      - metrics.json
+      - data/training.parquet
+    params:
+      - validation
+      - backtest
+    outs:
+      - models/model.onnx

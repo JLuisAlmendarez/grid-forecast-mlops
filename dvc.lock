@@ -1,0 +1,154 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: uv run download-history --start 2021-03-25 --end 2026-12-12
+    deps:
+    - path: src/sources
+      hash: md5
+      md5: d7be20c4a0acec8615972b424621e3b7.dir
+      size: 8846
+      nfiles: 6
+    params:
+      params.yaml:
+        history:
+          start: '2021-03-25'
+          end: '2026-12-12'
+    outs:
+    - path: data/eia_history.parquet
+      hash: md5
+      md5: b9bb2bc7aa0920f7b9494ec79877a0f3
+      size: 2711493
+    - path: data/temperature_history.parquet
+      hash: md5
+      md5: 4652367b40e1c9755387afb8001fc39d
+      size: 1475785
+  features:
+    cmd: uv run python -m training.dataset
+    deps:
+    - path: data/eia_history.parquet
+      hash: md5
+      md5: b9bb2bc7aa0920f7b9494ec79877a0f3
+      size: 2711493
+    - path: data/temperature_history.parquet
+      hash: md5
+      md5: 4652367b40e1c9755387afb8001fc39d
+      size: 1475785
+    - path: src/features
+      hash: md5
+      md5: 3cc83f2e9e479c78a71dda433a253097.dir
+      size: 9293
+      nfiles: 6
+    - path: src/training/dataset.py
+      hash: md5
+      md5: 87ad8018dd5aa7ec04529b161446bf6b
+      size: 1907
+    outs:
+    - path: data/training.parquet
+      hash: md5
+      md5: 35940f854143d6075b6eba5305263bba
+      size: 10862943
+  train:
+    cmd: uv run python -m training.train
+    deps:
+    - path: data/training.parquet
+      hash: md5
+      md5: 35940f854143d6075b6eba5305263bba
+      size: 10862943
+    - path: src/features/matrix.py
+      hash: md5
+      md5: ad5be0ead7534c6b7d04aaecb07dd3ce
+      size: 1275
+    - path: src/training/model.py
+      hash: md5
+      md5: 3c91070b390ecee25b2437c3b120b3c1
+      size: 1079
+    - path: src/training/train.py
+      hash: md5
+      md5: ddadb724dc8292653bb15f2c41007d73
+      size: 549
+    params:
+      params.yaml:
+        model:
+          loss: absolute_error
+          max_iter: 600
+          learning_rate: 0.05
+          max_leaf_nodes: 63
+          min_samples_leaf: 50
+          random_state: 0
+    outs:
+    - path: models/model.joblib
+      hash: md5
+      md5: 9bc3dd8796c38d05bb8a59d16277db19
+      size: 4334768
+  evaluate:
+    cmd: uv run python -m training.evaluate
+    deps:
+    - path: data/training.parquet
+      hash: md5
+      md5: 35940f854143d6075b6eba5305263bba
+      size: 10862943
+    - path: src/features/matrix.py
+      hash: md5
+      md5: ad5be0ead7534c6b7d04aaecb07dd3ce
+      size: 1275
+    - path: src/training/evaluate.py
+      hash: md5
+      md5: d34b33db46c9d9cdc65dd6fc580eac5d
+      size: 3263
+    - path: src/training/model.py
+      hash: md5
+      md5: 3c91070b390ecee25b2437c3b120b3c1
+      size: 1079
+    params:
+      params.yaml:
+        backtest:
+          first_month: 2025-12
+          months: 12
+        model:
+          loss: absolute_error
+          max_iter: 600
+          learning_rate: 0.05
+          max_leaf_nodes: 63
+          min_samples_leaf: 50
+          random_state: 0
+    outs:
+    - path: metrics.json
+      hash: md5
+      md5: 9d6597ea28b7670e55313146a2e38bcb
+      size: 1433
+    - path: reports/backtest.csv
+      hash: md5
+      md5: 0b2d5046ba85aeb779311268b547f148
+      size: 3824
+  export:
+    cmd: uv run python -m training.export
+    deps:
+    - path: data/training.parquet
+      hash: md5
+      md5: 35940f854143d6075b6eba5305263bba
+      size: 10862943
+    - path: metrics.json
+      hash: md5
+      md5: 9d6597ea28b7670e55313146a2e38bcb
+      size: 1433
+    - path: models/model.joblib
+      hash: md5
+      md5: 9bc3dd8796c38d05bb8a59d16277db19
+      size: 4334768
+    - path: src/training/export.py
+      hash: md5
+      md5: f9953530de26849d95304895f4d6b958
+      size: 2655
+    params:
+      params.yaml:
+        backtest:
+          first_month: 2025-12
+          months: 12
+        validation:
+          min_improvement_over_naive: 0.2
+          max_onnx_relative_difference: 0.001
+    outs:
+    - path: models/model.onnx
+      hash: md5
+      md5: 37fd8d954ccb28f27501a109c8c8bc14
+      size: 2828741
