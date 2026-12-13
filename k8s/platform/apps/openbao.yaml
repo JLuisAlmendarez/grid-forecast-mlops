@@ -1,0 +1,81 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: openbao
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://openbao.github.io/openbao-helm
+    chart: openbao
+    targetRevision: "0.30.8"
+    helm:
+      valuesObject:
+        injector:
+          enabled: false
+        server:
+          extraLabels:
+            azure.workload.identity/use: "true"
+          extraEnvironmentVars:
+            VAULT_AZUREKEYVAULT_AUTH_METHOD: workload_identity
+          # infra/bootstrap-cluster.sh crea este Secret con los datos de la cuenta.
+          extraSecretEnvironmentVars:
+            - envName: AZURE_CLIENT_ID
+              secretName: openbao-azure
+              secretKey: client_id
+            - envName: AZURE_TENANT_ID
+              secretName: openbao-azure
+              secretKey: tenant_id
+            - envName: VAULT_AZUREKEYVAULT_VAULT_NAME
+              secretName: openbao-azure
+              secretKey: key_vault
+            - envName: VAULT_AZUREKEYVAULT_KEY_NAME
+              secretName: openbao-azure
+              secretKey: unseal_key
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          # El disco vive en infra/terraform/base; el mismo script crea el PersistentVolume.
+          dataStorage:
+            size: 4Gi
+            storageClass: openbao-static
+          standalone:
+            enabled: true
+            config: |
+              ui = true
+
+              # Sin TLS: solo se llega desde dentro del clúster.
+              listener "tcp" {
+                tls_disable     = 1
+                address         = "[::]:8200"
+                cluster_address = "[::]:8201"
+              }
+
+              storage "raft" {
+                path    = "/openbao/data"
+                node_id = "openbao-0"
+              }
+
+              # Se guarda en el disco, así que solo se descarga la primera vez.
+              plugin_directory     = "/openbao/data/plugins"
+              plugin_auto_download = true
+
+              plugin "kms" "azurekeyvault" {
+                image = "ghcr.io/openbao/openbao-plugin-kms-azure:v0.1.1@sha256:505c99420e6c55722f7892e0ab367ab36712ddd54fe554c80b225e405e3f3a78"
+              }
+
+              # La llave y la identidad llegan por variables de entorno.
+              seal "azurekeyvault" {}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openbao
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

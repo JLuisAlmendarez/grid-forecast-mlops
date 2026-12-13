@@ -64,3 +64,18 @@ resource "azurerm_kubernetes_cluster" "main" {
 
   tags = local.tags
 }
+
+# Deja que el pod de OpenBao use su identidad de Azure. Va aquí y no en base porque el emisor OIDC
+# es distinto en cada encendido.
+data "azurerm_user_assigned_identity" "openbao" {
+  name                = "id-gridforecast-openbao-${var.environment}"
+  resource_group_name = "rg-gridforecast-${local.suffix}"
+}
+
+resource "azurerm_federated_identity_credential" "openbao" {
+  name                      = "aks-openbao"
+  user_assigned_identity_id = data.azurerm_user_assigned_identity.openbao.id
+  issuer                    = azurerm_kubernetes_cluster.main.oidc_issuer_url
+  audience                  = ["api://AzureADTokenExchange"]
+  subject                   = "system:serviceaccount:openbao:openbao"
+}
