@@ -28,6 +28,9 @@ permissions:
 
 env:
   DVC: uvx --from dvc[azure]==3.67.1 dvc
+  # Usar solo la sesión de azure/login. El runner es una VM de Azure y su servicio de identidad a veces
+  # responde sin token, con lo que la búsqueda se detiene antes de llegar a esa sesión.
+  AZURE_TOKEN_CREDENTIALS: AzureCliCredential
   # Los logs son públicos y la dirección del run lleva el ID de la suscripción.
   MLFLOW_SUPPRESS_PRINTING_URL_TO_STDOUT: "1"
   MLFLOW_DISABLE_AGENT_HINT: "1"
