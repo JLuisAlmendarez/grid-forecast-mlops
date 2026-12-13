@@ -10,6 +10,8 @@ provider "azurerm" {
     "Microsoft.ContainerService",        # AKS
     "Microsoft.KeyVault",                # auto-unseal de OpenBao
     "Microsoft.MachineLearningServices", # MLflow
+    "Microsoft.Insights",                # lo exige Azure ML
+    "Microsoft.OperationalInsights",     # donde Insights guarda sus datos
   ]
 }
 

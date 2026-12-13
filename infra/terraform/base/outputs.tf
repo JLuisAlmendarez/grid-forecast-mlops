@@ -12,3 +12,8 @@ output "openbao" {
     unseal_key = azapi_resource.unseal_key.name
   }
 }
+
+output "ml_workspace_name" {
+  description = "Workspace de Azure ML que hace de servidor de MLflow."
+  value       = azurerm_machine_learning_workspace.main.name
+}
