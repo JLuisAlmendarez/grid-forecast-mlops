@@ -70,10 +70,11 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `infra/terraform/aks-ephemeral` | Clúster de AKS, en su propio grupo. Cobra por hora: se enciende para usarlo y se destruye |
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
 | `k8s/local` | Argo CD y observabilidad en kind |
+| `k8s/platform` | Lo que Argo CD despliega en el AKS: por ahora, OpenBao para los secretos |
 
 ## Infraestructura con OpenTofu
 
-El estado vive en Azure Storage, con un contenedor por módulo y sin llaves de acceso. `infra/bootstrap-state.sh` crea ese storage una sola vez. GitHub Actions aplica `base`; `ci-credentials` se aplica a mano.
+El estado vive en Azure Storage, con un contenedor por módulo y sin llaves de acceso. `infra/bootstrap-state.sh` crea ese storage una sola vez. GitHub Actions aplica `base`; `ci-credentials` se aplica a mano. Con el clúster encendido, `infra/bootstrap-cluster.sh` instala Argo CD y le entrega `k8s/platform`.
 
 Cada módulo lee sus valores de un `terraform.tfvars` que Git ignora, no de variables de la terminal:
 

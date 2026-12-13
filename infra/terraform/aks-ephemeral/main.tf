@@ -44,6 +44,13 @@ resource "azurerm_kubernetes_cluster" "main" {
     node_count      = 2
     vm_size         = "Standard_D2as_v6" # 2 vCPU y 8 GB; hay cuota en West Central US
     os_disk_size_gb = 64
+
+    # Lo mismo que Azure pone por defecto; sin esto, cada plan propone quitarlo.
+    upgrade_settings {
+      max_surge                     = "10%"
+      drain_timeout_in_minutes      = 0
+      node_soak_duration_in_minutes = 0
+    }
   }
 
   # Manual: solo los 2 nodos de arriba. En automático, Azure crearía más según la carga.
