@@ -9,4 +9,4 @@ resources:
 images:
   - name: feature-job
     newName: ghcr.io/jluisalmendarez/grid-forecast-feature-job
-    newTag: pendiente
+    newTag: 59c4bb046c6e7d3aabc2fc58e10cf23285e2d57a
