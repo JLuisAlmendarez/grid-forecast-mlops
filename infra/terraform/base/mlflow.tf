@@ -1,6 +1,8 @@
 # Azure ML se usa solo como servidor de MLflow (runs y Model Registry): sin cómputo ni endpoints.
 # El workspace es gratis; se paga solo el storage de los artefactos.
 
+data "azurerm_client_config" "current" {}
+
 # Azure ML no acepta un storage con HNS, así que no puede usar el de datos.
 resource "azurerm_storage_account" "ml" {
   name                     = "stgridforecastml${var.environment}${local.region_short}"
@@ -23,7 +25,7 @@ resource "azurerm_storage_account" "ml" {
   }
 }
 
-# Key Vault aparte: Azure ML pide ser administrador del suyo, y en el otro está la llave de OpenBao.
+# Lo exige el workspace; nosotros no guardamos nada aquí.
 resource "azurerm_key_vault" "ml" {
   name                       = "kv-gridforecast-ml-${var.environment}"
   resource_group_name        = azurerm_resource_group.main.name

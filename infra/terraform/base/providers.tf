@@ -8,13 +8,9 @@ provider "azurerm" {
   features {}
   resource_providers_to_register = [
     "Microsoft.ContainerService",        # AKS
-    "Microsoft.KeyVault",                # auto-unseal de OpenBao
+    "Microsoft.KeyVault",                # lo exige Azure ML
     "Microsoft.MachineLearningServices", # MLflow
     "Microsoft.Insights",                # lo exige Azure ML
     "Microsoft.OperationalInsights",     # donde Insights guarda sus datos
   ]
-}
-
-provider "azapi" {
-  subscription_id = var.subscription_id
 }

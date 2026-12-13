@@ -5,14 +5,12 @@ locals {
   delegable_roles = {
     "Storage Blob Data Contributor"              = "ba92f5b4-2d11-453d-a403-e96b0029c9fe" # feature-job
     "Storage Blob Data Reader"                   = "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1" # entrenamiento en CI
-    "Key Vault Crypto User"                      = "12338af0-0e69-4776-bea7-57ae8d297424" # auto-unseal de OpenBao
     "AzureML Data Scientist"                     = "f6c7c914-8db3-469d-8ca1-694a8f32e121" # MLflow
     "Azure Kubernetes Service Cluster User Role" = "4abbcc35-e782-43d8-92c5-2d3f1bd2253f" # despliegue
   }
   delegable_role_ids = join(", ", concat(
     values(local.delegable_roles),
     [
-      azurerm_role_definition.disk_attach.role_definition_id,
       azurerm_role_definition.ml_workspace.role_definition_id,
     ],
   ))
@@ -28,26 +26,9 @@ locals {
   }
 }
 
-# AKS solo necesita conectar el disco de OpenBao. La documentación pide Contributor sobre el grupo
-# del disco; este rol permite lo mismo sin darle el resto.
-resource "azurerm_role_definition" "disk_attach" {
-  name        = "Grid Forecast Disk Attach"
-  scope       = data.azurerm_subscription.current.id
-  description = "Conectar y desconectar un disco administrado existente."
-
-  permissions {
-    actions = [
-      "Microsoft.Compute/disks/read",
-      "Microsoft.Compute/disks/write",
-    ]
-  }
-
-  assignable_scopes = [data.azurerm_subscription.current.id]
-}
-
 # Lo que el workspace de Azure ML necesita de su Key Vault, su storage y su Application Insights.
-# Microsoft pide Contributor y Key Vault Administrator; con este rol no puede usar llaves, así que
-# GitHub puede asignarlo sin abrir una vía hacia la llave de OpenBao.
+# Microsoft pide Contributor y Key Vault Administrator; con este rol basta, y GitHub
+# puede asignarlo sin poder repartir esos dos.
 resource "azurerm_role_definition" "ml_workspace" {
   name        = "Grid Forecast ML Workspace"
   scope       = data.azurerm_subscription.current.id
