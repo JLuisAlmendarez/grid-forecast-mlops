@@ -24,3 +24,9 @@ variable "data_admin_object_id" {
   type        = string
   description = "Object ID en Entra ID de la persona que administra los datos (acceso de DVC)."
 }
+
+variable "subscription_id" {
+  type        = string
+  description = "Suscripción de Azure donde se crean los recursos."
+  default     = null
+}
