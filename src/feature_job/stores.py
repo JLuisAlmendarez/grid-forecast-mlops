@@ -56,7 +56,11 @@ class OnlineStore:
         )
 
     def count_bad_records(self, region: str, amount: int) -> None:
-        """El pod muere al terminar; el contador vive en Redis para que la API lo exponga."""
+        """El pod muere al terminar, así que el contador vive en Redis y redis_exporter lo publica.
+
+        Con amount=0 la serie existe desde antes del primer error; sin eso, Prometheus no ve el
+        salto de "no existe" a 1 como un aumento.
+        """
         self._client.hincrby(BAD_RECORDS_KEY, region, amount)
 
 

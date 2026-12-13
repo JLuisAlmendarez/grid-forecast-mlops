@@ -88,7 +88,7 @@ def test_bad_region_is_counted_and_does_not_block_the_rest(client, tmp_path):
 
     assert execute(client, tmp_path, Demand({"ERCO": negative})) == ["PJM"]
     assert not client.exists("features:region:ERCO")
-    assert client.hgetall(BAD_RECORDS_KEY) == {"ERCO": "1"}
+    assert client.hgetall(BAD_RECORDS_KEY) == {"ERCO": "1", "PJM": "0"}
 
 
 def test_source_failure_keeps_the_previous_features(client, tmp_path):

@@ -56,6 +56,7 @@ def run(
     frames: list[pd.DataFrame] = []
     written: list[str] = []
     for region in regions:
+        online.count_bad_records(region.code, 0)
         try:
             frame = _build(issue, region, demand_source, weather_source)
         except RejectedError as error:

@@ -3,3 +3,7 @@ kind: Kustomization
 namespace: apps
 resources:
   - redis.yaml
+  - service-monitor.yaml
+configMapGenerator:
+  - name: redis-exporter-scripts
+    files: [bad_records.lua]

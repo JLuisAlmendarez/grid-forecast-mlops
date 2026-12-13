@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: redis
+  labels:
+    release: kube-prometheus-stack # sin esta etiqueta Prometheus lo ignora
+  annotations:
+    # Al encender, Redis no espera a que existan los CRD de Prometheus.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  selector:
+    matchLabels:
+      app: redis
+  endpoints:
+    - port: metrics
+      interval: 30s
+      # redis_script_values{key="ERCO"} pasa a ser bad_records_total{region="ERCO"}.
+      metricRelabelings:
+        - sourceLabels: [__name__, key]
+          regex: redis_script_values;(.+)
+          targetLabel: region
+        - sourceLabels: [__name__]
+          regex: redis_script_values
+          targetLabel: __name__
+          replacement: bad_records_total
+        - regex: key|filename
+          action: labeldrop
