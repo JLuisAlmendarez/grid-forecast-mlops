@@ -54,14 +54,17 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
 | `k8s/local` | Argo CD y observabilidad en kind |
 
-## Configurar Terraform
+## Infraestructura con OpenTofu
+
+El estado vive en Azure Storage, con un contenedor por módulo y sin llaves de acceso. `infra/bootstrap-state.sh` crea ese storage una sola vez. GitHub Actions aplica `azure`; `ci-credentials` se aplica a mano.
 
 Cada módulo lee sus valores de un `terraform.tfvars` que Git ignora, no de variables de la terminal:
 
 ```bash
 cd infra/terraform/azure
 cp terraform.tfvars.example terraform.tfvars   # el archivo dice con qué comando sacar cada valor
-terraform plan
+tofu init
+tofu plan
 ```
 
 En GitHub Actions los mismos valores salen de las variables del repo.

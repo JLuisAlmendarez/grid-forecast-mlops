@@ -1,5 +1,5 @@
 terraform {
-  required_version = "~> 1.17"
+  required_version = "~> 1.13"
 
   required_providers {
     azurerm = {
@@ -8,14 +8,11 @@ terraform {
     }
   }
 
-  cloud {
-    organization = "proyectos-personales"
-
-    workspaces {
-      name    = "supply-chain-azure-dev"
-      project = "supply-chain"
-    }
+  # Lo crea infra/bootstrap-state.sh. Se entra con Entra ID (az login u OIDC), nunca con llaves.
+  backend "azurerm" {
+    storage_account_name = "stgridforecasttfstate"
+    container_name       = "azure"
+    key                  = "terraform.tfstate"
+    use_azuread_auth     = true
   }
 }
-
-

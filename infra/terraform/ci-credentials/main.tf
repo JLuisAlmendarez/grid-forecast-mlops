@@ -96,3 +96,11 @@ resource "azurerm_role_assignment" "github_rbac_admin" {
     )
   EOT
 }
+
+# Estado de OpenTofu: solo el contenedor del módulo que aplica el CI, no el de este módulo.
+resource "azurerm_role_assignment" "github_tfstate" {
+  scope                = "${data.azurerm_subscription.current.id}/resourceGroups/rg-gridforecast-tfstate-eus2/providers/Microsoft.Storage/storageAccounts/stgridforecasttfstate/blobServices/default/containers/azure"
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_user_assigned_identity.github.principal_id
+  principal_type       = "ServicePrincipal"
+}

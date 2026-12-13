@@ -1,18 +1,18 @@
-name: terraform-azure
+name: tofu-azure
 
 on:
   pull_request:
     paths:
       - "infra/terraform/azure/**"
-      - ".github/workflows/terraform-azure.yml"
+      - ".github/workflows/tofu-azure.yml"
   push:
     branches: [main]
     paths:
       - "infra/terraform/azure/**"
-      - ".github/workflows/terraform-azure.yml"
+      - ".github/workflows/tofu-azure.yml"
 
 concurrency:
-  group: terraform-azure
+  group: tofu-azure
   cancel-in-progress: false
 
 permissions:
@@ -24,12 +24,11 @@ env:
   ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
   ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
   ARM_USE_OIDC: "true"
-  TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
   TF_IN_AUTOMATION: "true"
   TF_VAR_data_admin_object_id: ${{ vars.DATA_ADMIN_OBJECT_ID }}
 
 jobs:
-  terraform:
+  tofu:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -37,26 +36,26 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Instalar Terraform
-        uses: hashicorp/setup-terraform@v3
+      - name: Instalar OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          terraform_version: "~1.17.0"
-          terraform_wrapper: false
+          tofu_version: "1.13.11"
+          tofu_wrapper: false
 
       - name: Formato
-        run: terraform fmt -check -recursive
+        run: tofu fmt -check -recursive
 
       - name: Init
-        run: terraform init -input=false
+        run: tofu init -input=false
 
       - name: Validate
-        run: terraform validate
+        run: tofu validate
 
       - name: Plan
-        run: terraform plan -input=false -out=tfplan
+        run: tofu plan -input=false -out=tfplan
 
       - name: Apply (solo en push a main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: terraform apply -input=false tfplan
+        run: tofu apply -input=false tfplan
