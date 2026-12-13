@@ -8,7 +8,11 @@ provider "azurerm" {
   features {}
   resource_providers_to_register = [
     "Microsoft.ContainerService",        # AKS
-    "Microsoft.KeyVault",                # auto-unseal de Vault
+    "Microsoft.KeyVault",                # auto-unseal de OpenBao
     "Microsoft.MachineLearningServices", # MLflow
   ]
+}
+
+provider "azapi" {
+  subscription_id = var.subscription_id
 }

@@ -3,13 +3,16 @@ data "azurerm_subscription" "current" {}
 locals {
   # Los únicos roles que GitHub puede asignar, uno por necesidad del plan.
   delegable_roles = {
-    "Storage Blob Data Contributor"              = "ba92f5b4-2d11-453d-a403-e96b0029c9fe" # feature-job y Vault
+    "Storage Blob Data Contributor"              = "ba92f5b4-2d11-453d-a403-e96b0029c9fe" # feature-job
     "Storage Blob Data Reader"                   = "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1" # entrenamiento en CI
-    "Key Vault Crypto User"                      = "12338af0-0e69-4776-bea7-57ae8d297424" # auto-unseal de Vault
+    "Key Vault Crypto User"                      = "12338af0-0e69-4776-bea7-57ae8d297424" # auto-unseal de OpenBao
     "AzureML Data Scientist"                     = "f6c7c914-8db3-469d-8ca1-694a8f32e121" # MLflow
     "Azure Kubernetes Service Cluster User Role" = "4abbcc35-e782-43d8-92c5-2d3f1bd2253f" # despliegue
   }
-  delegable_role_ids = join(", ", values(local.delegable_roles))
+  delegable_role_ids = join(", ", concat(
+    values(local.delegable_roles),
+    [azurerm_role_definition.disk_attach.role_definition_id],
+  ))
 
   github_repo = "JLuisAlmendarez@82072947/grid-forecast-mlops@1440189210"
   github_oidc = "https://token.actions.githubusercontent.com"
@@ -20,6 +23,23 @@ locals {
     managed_by = "terraform"
     owner      = "jose-luis"
   }
+}
+
+# AKS solo necesita conectar el disco de OpenBao. La documentación pide Contributor sobre el grupo
+# del disco; este rol permite lo mismo sin darle el resto.
+resource "azurerm_role_definition" "disk_attach" {
+  name        = "Grid Forecast Disk Attach"
+  scope       = data.azurerm_subscription.current.id
+  description = "Conectar y desconectar un disco administrado existente."
+
+  permissions {
+    actions = [
+      "Microsoft.Compute/disks/read",
+      "Microsoft.Compute/disks/write",
+    ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
 }
 
 resource "azurerm_resource_group" "ci" {

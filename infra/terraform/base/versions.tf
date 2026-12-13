@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 5.0"
     }
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
   }
 
   # Lo crea infra/bootstrap-state.sh. Se entra con Entra ID (az login u OIDC), nunca con llaves.

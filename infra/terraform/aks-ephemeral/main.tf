@@ -14,6 +14,12 @@ locals {
   }
 }
 
+# Del módulo base: ya tiene permiso para conectar el disco de OpenBao.
+data "azurerm_user_assigned_identity" "aks" {
+  name                = "id-gridforecast-aks-${var.environment}"
+  resource_group_name = "rg-gridforecast-${local.suffix}"
+}
+
 resource "azurerm_resource_group" "aks" {
   name     = "rg-gridforecast-aks-${local.suffix}"
   location = var.location
@@ -46,7 +52,8 @@ resource "azurerm_kubernetes_cluster" "main" {
   }
 
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [data.azurerm_user_assigned_identity.aks.id]
   }
 
   network_profile {
