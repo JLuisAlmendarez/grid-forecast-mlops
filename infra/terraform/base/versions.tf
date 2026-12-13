@@ -11,7 +11,7 @@ terraform {
   # Lo crea infra/bootstrap-state.sh. Se entra con Entra ID (az login u OIDC), nunca con llaves.
   backend "azurerm" {
     storage_account_name = "stgridforecasttfstate"
-    container_name       = "azure"
+    container_name       = "base"
     key                  = "terraform.tfstate"
     use_azuread_auth     = true
   }

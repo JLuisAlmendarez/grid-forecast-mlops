@@ -66,18 +66,18 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `src/sources` | Clientes de EIA y Open-Meteo, y descarga de la historia |
 | `src/feature_job` | El job: escribe en Redis y en Parquet |
 | `src/training` | Dataset, entrenamiento, backtesting y export a ONNX |
-| `infra/terraform/azure` | Resource group, storage y permisos de datos |
+| `infra/terraform/base` | Resource group, storage y permisos de datos |
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
 | `k8s/local` | Argo CD y observabilidad en kind |
 
 ## Infraestructura con OpenTofu
 
-El estado vive en Azure Storage, con un contenedor por módulo y sin llaves de acceso. `infra/bootstrap-state.sh` crea ese storage una sola vez. GitHub Actions aplica `azure`; `ci-credentials` se aplica a mano.
+El estado vive en Azure Storage, con un contenedor por módulo y sin llaves de acceso. `infra/bootstrap-state.sh` crea ese storage una sola vez. GitHub Actions aplica `base`; `ci-credentials` se aplica a mano.
 
 Cada módulo lee sus valores de un `terraform.tfvars` que Git ignora, no de variables de la terminal:
 
 ```bash
-cd infra/terraform/azure
+cd infra/terraform/base
 cp terraform.tfvars.example terraform.tfvars   # el archivo dice con qué comando sacar cada valor
 tofu init
 tofu plan

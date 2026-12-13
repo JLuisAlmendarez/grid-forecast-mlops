@@ -1,25 +1,24 @@
 locals {
-  region_short = { eastus2 = "eus2", westus3 = "wus3", westcentralus = "wcus" }[var.location]
-  suffix       = "${var.environment}-${local.region_short}"
+  region_short = { westcentralus = "wcus" }[var.location]
 
   tags = {
-    project     = "supply-chain"
+    project     = "grid-forecast"
     environment = var.environment
-    managed_by  = "terraform"
+    managed_by  = "opentofu"
     owner       = "jose-luis"
   }
 }
 
 resource "azurerm_resource_group" "main" {
-  name     = "rg-supplychain-${local.suffix}"
+  name     = "rg-gridforecast-${var.environment}-${local.region_short}"
   location = var.location
   tags     = local.tags
 }
 
-# ---------- Lakehouse ----------
+# ---------- Datos: historia y modelos de DVC, y almacén offline de features ----------
 
-resource "azurerm_storage_account" "lake" {
-  name                     = "stsupplychaindevjla"
+resource "azurerm_storage_account" "data" {
+  name                     = "stgridforecast${var.environment}${local.region_short}"
   resource_group_name      = azurerm_resource_group.main.name
   location                 = azurerm_resource_group.main.location
   account_kind             = "StorageV2"
@@ -27,6 +26,9 @@ resource "azurerm_storage_account" "lake" {
   account_replication_type = "LRS"
   is_hns_enabled           = true
 
+  # Solo se entra con identidades de Entra ID: no hay llaves que filtrar ni rotar.
+  shared_access_key_enabled       = false
+  default_to_oauth_authentication = true
   min_tls_version                 = "TLS1_2"
   https_traffic_only_enabled      = true
   allow_nested_items_to_be_public = false
@@ -38,16 +40,16 @@ resource "azurerm_storage_account" "lake" {
   }
 }
 
-resource "azurerm_storage_container" "zones" {
-  for_each = toset(["dvc", "bronze", "silver", "gold"])
+resource "azurerm_storage_container" "data" {
+  for_each = toset(["dvc", "offline"])
 
   name                  = each.key
-  storage_account_id    = azurerm_storage_account.lake.id
+  storage_account_id    = azurerm_storage_account.data.id
   container_access_type = "private"
 }
 
 resource "azurerm_role_assignment" "data_admin_blob" {
-  scope                = azurerm_storage_account.lake.id
+  scope                = azurerm_storage_account.data.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = var.data_admin_object_id
   principal_type       = "User"

@@ -1,17 +1,17 @@
 variable "location" {
   type        = string
-  description = "Region de azure donde se crean los recursos"
+  description = "Región de Azure donde se crean los recursos."
   default     = "westcentralus"
 
   validation {
-    condition     = contains(["eastus2", "westus3", "westcentralus"], var.location)
-    error_message = "location debe ser \"eastus2\", \"westus3\" o \"westcentralus\" (ver ADR-003)."
+    condition     = contains(["westcentralus"], var.location)
+    error_message = "Para usar otra región hay que agregar su abreviatura en main.tf."
   }
 }
 
 variable "environment" {
   type        = string
-  description = "entorno donde corre la infrestructura"
+  description = "Entorno; forma parte del nombre de los recursos."
   default     = "dev"
 
   validation {

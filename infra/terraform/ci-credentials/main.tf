@@ -1,15 +1,13 @@
 data "azurerm_subscription" "current" {}
 
 locals {
-
+  # Los únicos roles que GitHub puede asignar, uno por necesidad del plan.
   delegable_roles = {
-    "Storage Blob Data Contributor"  = "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
-    "Storage Blob Data Reader"       = "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1"
-    "AcrPull"                        = "7f951dda-4ed3-4680-a7ca-43fe172d538d"
-    "AcrPush"                        = "8311e382-0749-4cb8-b61a-304f252e45ec"
-    "Azure Event Hubs Data Sender"   = "2b629674-e913-4c01-ae53-ef4638d8f975"
-    "Azure Event Hubs Data Receiver" = "a638d3c7-ab3a-418d-83e6-5f17a39d4fde"
-    "Key Vault Secrets User"         = "4633458b-17de-408a-b874-0445c86b69e6"
+    "Storage Blob Data Contributor"              = "ba92f5b4-2d11-453d-a403-e96b0029c9fe" # feature-job y Vault
+    "Storage Blob Data Reader"                   = "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1" # entrenamiento en CI
+    "Key Vault Crypto User"                      = "12338af0-0e69-4776-bea7-57ae8d297424" # auto-unseal de Vault
+    "AzureML Data Scientist"                     = "f6c7c914-8db3-469d-8ca1-694a8f32e121" # MLflow
+    "Azure Kubernetes Service Cluster User Role" = "4abbcc35-e782-43d8-92c5-2d3f1bd2253f" # despliegue
   }
   delegable_role_ids = join(", ", values(local.delegable_roles))
 
@@ -99,7 +97,7 @@ resource "azurerm_role_assignment" "github_rbac_admin" {
 
 # Estado de OpenTofu: solo el contenedor del módulo que aplica el CI, no el de este módulo.
 resource "azurerm_role_assignment" "github_tfstate" {
-  scope                = "${data.azurerm_subscription.current.id}/resourceGroups/rg-gridforecast-tfstate-eus2/providers/Microsoft.Storage/storageAccounts/stgridforecasttfstate/blobServices/default/containers/azure"
+  scope                = "${data.azurerm_subscription.current.id}/resourceGroups/rg-gridforecast-tfstate-eus2/providers/Microsoft.Storage/storageAccounts/stgridforecasttfstate/blobServices/default/containers/base"
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azurerm_user_assigned_identity.github.principal_id
   principal_type       = "ServicePrincipal"

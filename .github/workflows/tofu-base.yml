@@ -1,18 +1,18 @@
-name: tofu-azure
+name: tofu-base
 
 on:
   pull_request:
     paths:
-      - "infra/terraform/azure/**"
-      - ".github/workflows/tofu-azure.yml"
+      - "infra/terraform/base/**"
+      - ".github/workflows/tofu-base.yml"
   push:
     branches: [main]
     paths:
-      - "infra/terraform/azure/**"
-      - ".github/workflows/tofu-azure.yml"
+      - "infra/terraform/base/**"
+      - ".github/workflows/tofu-base.yml"
 
 concurrency:
-  group: tofu-azure
+  group: tofu-base
   cancel-in-progress: false
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: infra/terraform/azure
+        working-directory: infra/terraform/base
 
     steps:
       - name: Checkout

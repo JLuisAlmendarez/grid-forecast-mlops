@@ -20,8 +20,8 @@ az storage account blob-service-properties update --account-name "$account" \
   --enable-delete-retention true --delete-retention-days 30 \
   --enable-container-delete-retention true --container-delete-retention-days 30 --output none
 
-# Un contenedor por módulo: la identidad de GitHub solo tiene acceso al de "azure".
-for container in azure ci-credentials; do
+# Un contenedor por módulo: la identidad de GitHub solo tiene acceso al de "base".
+for container in base ci-credentials; do
   az storage container-rm create --name "$container" --storage-account "$account" \
     --resource-group "$group" --output none
 done
