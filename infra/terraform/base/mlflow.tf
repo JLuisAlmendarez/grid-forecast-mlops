@@ -35,6 +35,10 @@ resource "azurerm_key_vault" "ml" {
   rbac_authorization_enabled = true
   soft_delete_retention_days = 7
   tags                       = local.tags
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # El workspace exige Application Insights, que no existe en West Central US.

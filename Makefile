@@ -19,11 +19,11 @@ endef
 
 .PHONY: help
 help: ## Muestra esta lista
-	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-8s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ En tu máquina (gratis)
 
-.PHONY: redis job stop test
+.PHONY: redis job stop test test-infra
 redis: ## Inicia Redis en Docker
 	@docker start grid-redis >/dev/null 2>&1 || docker run -d --name grid-redis -p 6379:6379 redis:8-alpine >/dev/null
 	@echo "Redis listo en localhost:6379"
@@ -38,6 +38,12 @@ test: ## Corre las pruebas, pyright y ruff
 	uv run pytest
 	uv run pyright
 	uv run ruff check
+
+test-infra: ## Prueba la infraestructura con Azure simulado y corre tflint
+	tofu -chdir=infra/terraform/base test
+	tofu -chdir=infra/terraform/aks-ephemeral test
+	docker run --rm -v "$(CURDIR)":/data --entrypoint sh ghcr.io/terraform-linters/tflint:v0.66.0 \
+	  -c 'tflint --init >/dev/null && tflint --recursive --config /data/.tflint.hcl'
 
 ##@ En Azure (el clúster cobra unos 0.26 USD por hora)
 

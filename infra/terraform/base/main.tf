@@ -46,6 +46,10 @@ resource "azurerm_storage_container" "data" {
   name                  = each.key
   storage_account_id    = azurerm_storage_account.data.id
   container_access_type = "private"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_role_assignment" "data_admin_blob" {

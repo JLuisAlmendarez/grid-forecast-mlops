@@ -47,6 +47,7 @@ Mejora al menos 52% a la regla ingenua en cada región. Al pronóstico oficial l
 ```bash
 make test                            # todo; la integración levanta un Redis con Docker
 uv run pytest -m "not integration"   # solo unitarias
+make test-infra                      # infraestructura, con Azure simulado, y tflint
 ```
 
 ## Evitar data leakage
@@ -68,7 +69,7 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `infra/terraform/base` | Resource group, storage y permisos de datos |
 | `infra/terraform/aks-ephemeral` | Clúster de AKS, en su propio grupo. Cobra por hora: se enciende para usarlo y se destruye |
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
-| `k8s/local` | Argo CD y observabilidad en kind |
+| `docs/adr` | Decisiones de diseño: [OIDC sin secretos](docs/adr/0001-oidc-sin-secretos.md) y [clúster efímero](docs/adr/0002-cluster-efimero.md) |
 | `k8s/bootstrap` | Argo CD y la Application raíz |
 | `k8s/platform` | Lo que Argo CD despliega en el AKS: Prometheus, Grafana, Loki, Tempo, OTel y el Gateway |
 

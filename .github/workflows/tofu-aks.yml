@@ -59,9 +59,9 @@ jobs:
       - name: Init
         run: tofu init -input=false
 
-      - name: Formato y validate
+      - name: Formato, validate y pruebas
         if: env.DOWN != 'true'
-        run: tofu fmt -check -recursive && tofu validate
+        run: tofu fmt -check -recursive && tofu validate && tofu test
 
       - name: Plan (pull request)
         if: github.event_name == 'pull_request'

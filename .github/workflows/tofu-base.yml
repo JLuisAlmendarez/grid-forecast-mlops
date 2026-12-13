@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "infra/terraform/base/**"
+      - ".tflint.hcl"
       - ".github/workflows/tofu-base.yml"
   push:
     branches: [main]
     paths:
       - "infra/terraform/base/**"
+      - ".tflint.hcl"
       - ".github/workflows/tofu-base.yml"
 
 concurrency:
@@ -52,6 +54,21 @@ jobs:
 
       - name: Validate
         run: tofu validate
+
+      - name: Pruebas
+        run: tofu test
+
+      - name: Instalar tflint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+
+      # Revisa todos los módulos, no solo base.
+      - name: tflint
+        working-directory: .
+        run: tflint --init && tflint --recursive --config "$PWD/.tflint.hcl"
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # evita el límite de descargas anónimas
 
       - name: Plan
         run: tofu plan -input=false -out=tfplan
