@@ -1,0 +1,45 @@
+name: app
+
+on:
+  pull_request:
+    paths: &app_paths
+      - "src/**"
+      - "tests/**"
+      - "docker/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/app.yml"
+  push:
+    branches: [main]
+    paths: *app_paths
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - run: uv sync --frozen
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pyright
+      - name: Pruebas unitarias y de integración
+        run: uv run pytest --cov
+      - name: Cobertura mínima de features
+        run: uv run coverage report --include="src/features/*" --fail-under=80
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Construir la imagen del job
+        run: docker build -f docker/job.Dockerfile -t feature-job:ci .
+      - name: La imagen arranca
+        run: docker run --rm --entrypoint python feature-job:ci -c "import feature_job.job, adlfs"

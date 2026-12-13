@@ -1,0 +1,69 @@
+[project]
+name = "grid-forecast-mlops"
+version = "0.1.0"
+description = "Mini feature store para pronosticar la demanda eléctrica por región"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fsspec>=2024.10",
+    "holidays>=0.60",
+    "httpx>=0.28",
+    "numpy>=2.1",
+    "pandas>=3",
+    "pyarrow>=18",
+    "redis>=5.2",
+]
+
+[project.optional-dependencies]
+# Solo para escribir el almacén offline en Azure (abfs://) con Workload Identity.
+azure = ["adlfs>=2024.12", "azure-identity>=1.19"]
+
+[project.scripts]
+feature-job = "feature_job.__main__:main"
+download-history = "sources.history:main"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.120",
+    "pandas-stubs>=3",
+    "pre-commit>=4",
+    "pyright>=1.1.390",
+    "pytest>=8.3",
+    "pytest-cov>=6",
+    "ruff>=0.8",
+    "testcontainers[redis]>=4.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/features", "src/sources", "src/feature_job"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "PT", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"] # textos en español
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+markers = ["integration: necesita Docker (Redis real con testcontainers)"]
+addopts = "--strict-markers"
+
+[tool.coverage.run]
+source = ["features", "sources", "feature_job"]
+
+[tool.coverage.report]
+show_missing = true
