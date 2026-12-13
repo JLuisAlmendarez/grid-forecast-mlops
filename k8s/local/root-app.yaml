@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/JLuisAlmendarez/retail-supply-chain-analytics-platform.git
+    repoURL: https://github.com/JLuisAlmendarez/grid-forecast-mlops.git
     targetRevision: main
     path: k8s/local/apps
   destination:
