@@ -2,7 +2,7 @@
 
 Un feature store pequeño para pronosticar la demanda eléctrica de 5 regiones de EE. UU. con 24 horas de anticipación, con datos que llegan cada hora.
 
-**Estado:** el `feature-job` corre en el AKS y el modelo se entrena con DVC y se registra en MLflow desde GitHub Actions. Faltan la API y la observabilidad de la aplicación.
+**Estado:** el `feature-job` corre en el AKS y el modelo se entrena con DVC y se registra en MLflow desde GitHub Actions. La API ya sirve el modelo en local; faltan su despliegue con aprobación y la observabilidad de la aplicación.
 
 ## Cómo funciona hoy
 
@@ -68,13 +68,14 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `src/sources` | Clientes de EIA y Open-Meteo, y descarga de la historia |
 | `src/feature_job` | El job: escribe en Redis y en Parquet |
 | `src/training` | Dataset, entrenamiento, backtesting y export a ONNX |
+| `src/api` | La API: `/predict`, `/features` y `/health`. Sirve el modelo `champion` en ONNX; pruébala con `make job` y `make api` |
 | `infra/terraform/base` | Resource group, storage y permisos de datos |
 | `infra/terraform/aks-ephemeral` | Clúster de AKS, en su propio grupo. Cobra por hora: se enciende para usarlo y se destruye |
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
 | `docs/adr` | Decisiones de diseño: [OIDC sin secretos](docs/adr/0001-oidc-sin-secretos.md) y [clúster efímero](docs/adr/0002-cluster-efimero.md) |
 | `k8s/bootstrap` | Argo CD y la Application raíz |
 | `k8s/platform` | Las Applications de Argo CD: Prometheus, Grafana, Loki, Tempo, OTel, el Gateway y las apps |
-| `k8s/apps` | Redis y el feature-job, con Kustomize |
+| `k8s/apps` | Redis, el feature-job y la API, con Kustomize |
 
 ## Infraestructura con OpenTofu
 

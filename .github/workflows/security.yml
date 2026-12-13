@@ -1,7 +1,7 @@
 name: security
 
 # - En cada PR y push: configuración de OpenTofu, Kubernetes y Docker, dependencias y secretos.
-# - Cada noche: la imagen que está desplegada, por si salió un CVE después de publicarla.
+# - Cada noche: las imágenes que están desplegadas, por si salió un CVE después de publicarlas.
 # Los resultados quedan en la pestaña Security. Solo bloquea lo CRITICAL y HIGH que ya tiene parche.
 
 on:
@@ -41,6 +41,10 @@ jobs:
           category: trivy-repo
 
   image:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [feature-job, api]
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
@@ -52,8 +56,8 @@ jobs:
       - name: Imagen desplegada
         id: image
         run: |
-          tag="$(sed -n 's/^    newTag: //p' k8s/apps/feature-job/kustomization.yaml)"
-          echo "ref=ghcr.io/jluisalmendarez/grid-forecast-feature-job:$tag" >> "$GITHUB_OUTPUT"
+          tag="$(sed -n 's/^    newTag: //p' k8s/apps/${{ matrix.app }}/kustomization.yaml)"
+          echo "ref=ghcr.io/jluisalmendarez/grid-forecast-${{ matrix.app }}:$tag" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -74,4 +78,4 @@ jobs:
         if: always() && hashFiles('image.sarif') != ''
         with:
           sarif_file: image.sarif
-          category: trivy-feature-job
+          category: trivy-${{ matrix.app }}

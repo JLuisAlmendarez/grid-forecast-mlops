@@ -4,3 +4,4 @@
 !README.md
 !src
 **/__pycache__
+!models/champion.onnx

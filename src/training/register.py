@@ -128,13 +128,13 @@ def plot_importance(model: Any, sample: pd.DataFrame, path: Path) -> None:
     plt.close(figure)
 
 
-def register(client: MlflowClient, commit: str) -> str:
-    """Crea el run y la versión, y devuelve la versión champion."""
+def register(client: MlflowClient, commit: str) -> tuple[str, bool]:
+    """Devuelve la versión champion y si es nueva. Si el modelo no cambió, no crea otra."""
     hashes = output_hashes(yaml.safe_load(Path("dvc.lock").read_text()))
     current = champion(client)
     if current and current.tags.get("model_md5") == hashes["models/model.onnx"]:
         log.info("el modelo no cambió: sigue la versión %s", current.version)
-        return str(current.version)
+        return str(current.version), False
 
     params = load_params()
     metrics = json.loads(Path("metrics.json").read_text())
@@ -179,7 +179,7 @@ def register(client: MlflowClient, commit: str) -> str:
     # Al final: si algo de arriba falla, el champion sigue siendo el anterior.
     client.set_registered_model_tag(MODEL, CHAMPION, version.version)
     log.info("registrada la versión %s", version.version)
-    return str(version.version)
+    return str(version.version), True
 
 
 def _ensure_model(client: MlflowClient) -> None:
@@ -196,10 +196,10 @@ def main() -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
     warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
     matplotlib.use("Agg")
-    version = register(MlflowClient(), os.environ["GIT_COMMIT"])
+    version, is_new = register(MlflowClient(), os.environ["GIT_COMMIT"])
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a") as file:
-            file.write(f"version={version}\n")
+            file.write(f"version={version}\nnew_version={str(is_new).lower()}\n")
 
 
 if __name__ == "__main__":

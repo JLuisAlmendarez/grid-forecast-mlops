@@ -652,6 +652,11 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+api = [
+    { name = "fastapi" },
+    { name = "onnxruntime" },
+    { name = "uvicorn" },
+]
 azure = [
     { name = "adlfs" },
     { name = "azure-identity" },
@@ -659,6 +664,7 @@ azure = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "grid-forecast-mlops", extra = ["api"] },
     { name = "hypothesis" },
     { name = "pandas-stubs" },
     { name = "pre-commit" },
@@ -687,19 +693,23 @@ training = [
 requires-dist = [
     { name = "adlfs", marker = "extra == 'azure'", specifier = ">=2024.12" },
     { name = "azure-identity", marker = "extra == 'azure'", specifier = ">=1.19" },
+    { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.130" },
     { name = "fsspec", specifier = ">=2024.10" },
     { name = "holidays", specifier = ">=0.60" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "numpy", specifier = ">=2.1" },
+    { name = "onnxruntime", marker = "extra == 'api'", specifier = ">=1.20" },
     { name = "pandas", specifier = ">=3" },
     { name = "pandera", extras = ["pandas"], specifier = ">=0.27" },
     { name = "pyarrow", specifier = ">=18" },
     { name = "redis", specifier = ">=5.2" },
+    { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.40" },
 ]
-provides-extras = ["azure"]
+provides-extras = ["azure", "api"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "grid-forecast-mlops", extras = ["api"] },
     { name = "hypothesis", specifier = ">=6.120" },
     { name = "pandas-stubs", specifier = ">=3" },
     { name = "pre-commit", specifier = ">=4" },

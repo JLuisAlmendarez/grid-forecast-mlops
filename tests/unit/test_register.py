@@ -48,7 +48,7 @@ def test_hashes_come_from_every_stage():
 def test_unchanged_model_is_not_registered_again(tmp_path, monkeypatch):
     (tmp_path / "dvc.lock").write_text(LOCK)
     monkeypatch.chdir(tmp_path)
-    assert register(Client({"champion": "7"}), "abc") == "7"
+    assert register(Client({"champion": "7"}), "abc") == ("7", False)
 
 
 def test_first_registration_has_no_champion():

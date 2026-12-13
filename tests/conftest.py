@@ -1,10 +1,12 @@
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
+from testcontainers.community.redis import RedisContainer
 
 from features.compute import TEMP_LEAD_1D, TEMP_LEAD_2D
 
@@ -29,3 +31,10 @@ def temperature(demand: pd.Series) -> pd.DataFrame:
         {TEMP_LEAD_1D: np.arange(n, dtype=float), TEMP_LEAD_2D: np.arange(n, dtype=float) + 0.5},
         index=demand.index,
     )
+
+
+@pytest.fixture(scope="session")
+def server() -> Iterator[RedisContainer]:
+    """Un Redis real, uno para toda la corrida."""
+    with RedisContainer("redis:8.12.2-alpine") as container:
+        yield container

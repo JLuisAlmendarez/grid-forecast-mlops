@@ -1,7 +1,5 @@
 """El job completo contra un Redis real, con respuestas grabadas de las fuentes."""
 
-from collections.abc import Iterator
-
 import pandas as pd
 import pytest
 import redis
@@ -20,16 +18,11 @@ NOW = pd.Timestamp("2026-12-13T16:26:00Z")
 TWO_REGIONS = [REGIONS["ERCO"], REGIONS["PJM"]]
 
 
-@pytest.fixture(scope="module")
-def server() -> Iterator[redis.Redis]:
-    with RedisContainer("redis:8-alpine") as container:
-        yield container.get_client(decode_responses=True)
-
-
 @pytest.fixture
-def client(server: redis.Redis) -> redis.Redis:
-    server.flushall()
-    return server
+def client(server: RedisContainer) -> redis.Redis:
+    client = server.get_client(decode_responses=True)
+    client.flushall()
+    return client
 
 
 class Demand:

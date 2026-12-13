@@ -1,0 +1,67 @@
+name: api-image
+
+# Construye la imagen de la API con el modelo champion adentro y la manda a desplegar.
+# La llaman app.yml, cuando cambia el código, y model.yml, cuando hay un champion nuevo.
+
+on:
+  workflow_call:
+
+concurrency:
+  group: api-image-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # entrar a Azure con OIDC
+      contents: read
+      packages: write # publicar en GHCR
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    env:
+      AZURE_TOKEN_CREDENTIALS: AzureCliCredential # ver model.yml
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - run: uv sync --frozen
+      - name: Entrar a Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Bajar el modelo champion
+        id: champion
+        run: |
+          MLFLOW_TRACKING_URI="$(./infra/mlflow-uri.sh)"
+          export MLFLOW_TRACKING_URI
+          uv run python -m training.champion models/champion.onnx
+      # El mismo código con otro modelo es otra imagen.
+      - name: Tag
+        id: tag
+        run: echo "tag=$GITHUB_SHA-$VERSION" >> "$GITHUB_OUTPUT"
+        env:
+          VERSION: ${{ steps.champion.outputs.version }}
+      - uses: ./.github/actions/publish-image
+        with:
+          name: api
+          dockerfile: docker/api.Dockerfile
+          tag: ${{ steps.tag.outputs.tag }}
+          check: "import os, pathlib, api.app, api.model; print(api.model.Model(pathlib.Path(os.environ['MODEL_PATH'])).version)"
+          token: ${{ github.token }}
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write # guardar el tag nuevo en el repo
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      app: api
+      tag: ${{ needs.build.outputs.tag }}

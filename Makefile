@@ -24,13 +24,19 @@ help: ## Muestra esta lista
 
 ##@ En tu máquina (gratis)
 
-.PHONY: redis job stop test train test-infra
+.PHONY: redis job api stop test train test-infra
 redis: ## Inicia Redis en Docker
 	@docker start grid-redis >/dev/null 2>&1 || docker run -d --name grid-redis -p 6379:6379 redis:8-alpine >/dev/null
 	@echo "Redis listo en localhost:6379"
 
 job: redis ## Calcula las features de las 5 regiones y las escribe en Redis
 	uv run --env-file .env feature-job
+
+models/champion.onnx:
+	MLFLOW_TRACKING_URI="$$(./infra/mlflow-uri.sh)" uv run python -m training.champion $@
+
+api: redis models/champion.onnx ## Corre la API en http://localhost:8000/docs (antes: make job)
+	MODEL_PATH=models/champion.onnx uv run --env-file .env api
 
 stop: ## Detiene Redis
 	@docker stop grid-redis >/dev/null 2>&1 && echo "Redis detenido" || echo "Redis no estaba corriendo"
@@ -53,7 +59,7 @@ test-infra: ## Prueba la infraestructura (Azure simulado), tflint y los manifies
 
 ##@ En Azure (el clúster cobra unos 0.26 USD por hora)
 
-.PHONY: up down status features kube grafana argocd
+.PHONY: up down status features predict kube grafana argocd
 up: ## Enciende el AKS con todo instalado (unos 10 minutos)
 	@$(call run_workflow,up)
 	@$(MAKE) --no-print-directory status
@@ -74,6 +80,9 @@ status: ## Dice si el AKS está encendido y qué tiene instalado
 features: kube ## Muestra las features de una región en el AKS (REGION=ERCO)
 	@kubectl -n apps get cronjob,job,pod
 	@kubectl -n apps exec redis-0 -- redis-cli --no-auth-warning HGETALL features:region:$(REGION)
+
+predict: ## Pide una predicción a la API pública del AKS (REGION=ERCO)
+	@curl -sk --fail-with-body https://gridforecast-dev.westcentralus.cloudapp.azure.com/predict/$(REGION); echo
 
 kube: ## Baja las credenciales del AKS
 	@mkdir -p "$(dir $(KUBECONFIG))"

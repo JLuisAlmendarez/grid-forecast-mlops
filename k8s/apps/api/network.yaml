@@ -1,0 +1,48 @@
+# La parte pública de la API. Grafana tiene su propia ruta en el mismo Gateway.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: https
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /predict
+        - path:
+            type: PathPrefix
+            value: /features
+        - path:
+            type: Exact
+            value: /health
+        - path:
+            type: Exact
+            value: /docs
+        - path:
+            type: Exact
+            value: /openapi.json
+      backendRefs:
+        - name: api
+          port: 80
+---
+# Solo el Gateway llega a la API. El límite por IP depende de esto: la IP la escribe el Gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api
+spec:
+  podSelector:
+    matchLabels:
+      app: api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway
+      ports:
+        - port: 8000
