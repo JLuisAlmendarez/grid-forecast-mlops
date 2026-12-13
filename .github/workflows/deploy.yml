@@ -1,7 +1,10 @@
 name: deploy
 
-# Escribe en Git el tag que debe correr; Argo CD lo aplica si el clúster está encendido.
-# Lo llama app.yml al publicar una imagen. A mano sirve para volver a una versión anterior.
+# 1. release: con tu aprobación (environment aks), escribe en Git el tag que debe correr.
+# 2. verify: si el clúster está encendido, espera a Argo CD y prueba la aplicación. Si falla, revierte
+#    el commit y comprueba que la versión anterior quedó bien.
+# Con el clúster apagado solo cambia el tag: Argo CD lo aplica en el siguiente encendido.
+# Lo llaman app.yml y api-image.yml. A mano sirve para volver a una versión anterior.
 
 on:
   workflow_call:
@@ -31,12 +34,17 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  packages: read
+  contents: read
 
 jobs:
-  deploy:
+  release:
     runs-on: ubuntu-latest
+    environment: aks
+    permissions:
+      contents: write # guardar el tag en el repo
+      packages: read
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
     env:
       APP: ${{ inputs.app }}
       TAG: ${{ inputs.tag }}
@@ -51,6 +59,7 @@ jobs:
           echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker manifest inspect "ghcr.io/jluisalmendarez/grid-forecast-$APP:$TAG" >/dev/null
       - name: Actualizar el tag
+        id: tag
         run: |
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
@@ -58,8 +67,59 @@ jobs:
           git diff --quiet && { echo "Ya estaba en $TAG"; exit 0; }
           git commit -am "deploy: $APP ${TAG:0:7}${TAG:40}"
           # Otro despliegue pudo subir su commit mientras tanto.
-          for _ in 1 2 3; do
-            git push && exit 0
-            git pull --rebase
-          done
-          exit 1
+          git push || { git pull --rebase && git push; }
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # Aparte de release: con un environment, el token de GitHub no es el que Azure acepta.
+  verify:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      id-token: write # entrar a Azure con OIDC
+      contents: write # revertir
+    env:
+      APP: ${{ inputs.app }}
+      TAG: ${{ inputs.tag }}
+      COMMIT: ${{ needs.release.outputs.commit }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Entrar a Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Ver si el clúster está encendido
+        id: cluster
+        run: |
+          group=rg-gridforecast-aks-dev-wcus
+          state="$(az aks list --query "[?resourceGroup=='$group'].provisioningState | [0]" -o tsv)"
+          if [[ "$state" != "Succeeded" ]]; then
+            echo "El clúster está apagado: Argo CD aplicará $TAG en el siguiente encendido." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          az aks get-credentials --resource-group "$group" --name aks-gridforecast-dev-wcus --only-show-errors
+          echo "on=true" >> "$GITHUB_OUTPUT"
+      - name: Esperar a Argo CD y probar
+        if: steps.cluster.outputs.on == 'true'
+        id: check
+        run: |
+          ./infra/verify-deploy.sh "$APP" "$COMMIT" "$TAG"
+          echo "$APP $TAG desplegado y probado." >> "$GITHUB_STEP_SUMMARY"
+      - name: Rollback
+        if: failure() && steps.check.outcome == 'failure' && env.COMMIT != ''
+        run: |
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
+          git pull --rebase
+          git revert --no-commit "$COMMIT"
+          previous="$(sed -n 's/^    newTag: //p' "k8s/apps/$APP/kustomization.yaml")"
+          git commit -m "rollback: $APP vuelve a ${previous:0:7}${previous:40}"
+          git push || { git pull --rebase && git push; }
+          echo "$APP $TAG falló y se revirtió a $previous." >> "$GITHUB_STEP_SUMMARY"
+          ./infra/verify-deploy.sh "$APP" "$(git rev-parse HEAD)" "$previous"
+          echo "::error::$APP $TAG falló las pruebas. La versión anterior ya está sirviendo."

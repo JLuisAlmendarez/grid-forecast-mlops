@@ -29,6 +29,10 @@ stages:
       hash: md5
       md5: b9bb2bc7aa0920f7b9494ec79877a0f3
       size: 2711493
+    - path: data/offline_features.parquet
+      hash: md5
+      md5: 3f8486b9006f736b3a708f0765d30e56
+      size: 8090
     - path: data/temperature_history.parquet
       hash: md5
       md5: 4652367b40e1c9755387afb8001fc39d
@@ -40,8 +44,8 @@ stages:
       nfiles: 7
     - path: src/training/dataset.py
       hash: md5
-      md5: 1db14273e32cd1172efa56340358d06f
-      size: 2486
+      md5: 7cebc5b21e4dec6e6d82b82d261fd572
+      size: 3389
     outs:
     - path: data/training.parquet
       hash: md5
@@ -152,3 +156,18 @@ stages:
       hash: md5
       md5: 37fd8d954ccb28f27501a109c8c8bc14
       size: 2828741
+  offline:
+    cmd: uv run python -m training.offline
+    deps:
+    - path: src/training/offline.py
+      hash: md5
+      md5: 88f9a4104be2c08b57e0d9045649ac71
+      size: 1667
+    params:
+      params.yaml:
+        history.end: '2026-12-12'
+    outs:
+    - path: data/offline_features.parquet
+      hash: md5
+      md5: 3f8486b9006f736b3a708f0765d30e56
+      size: 8090

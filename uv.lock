@@ -677,6 +677,7 @@ dev = [
 registry = [
     { name = "azure-identity" },
     { name = "azureml-mlflow" },
+    { name = "grid-forecast-mlops", extra = ["azure"] },
     { name = "matplotlib" },
     { name = "mlflow-skinny" },
 ]
@@ -722,6 +723,7 @@ dev = [
 registry = [
     { name = "azure-identity", specifier = ">=1.27.1" },
     { name = "azureml-mlflow", specifier = ">=1.62.0.post7" },
+    { name = "grid-forecast-mlops", extras = ["azure"] },
     { name = "matplotlib", specifier = ">=3.10" },
     { name = "mlflow-skinny", specifier = ">=3" },
 ]

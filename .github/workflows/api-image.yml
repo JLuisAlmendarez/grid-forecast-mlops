@@ -6,16 +6,15 @@ name: api-image
 on:
   workflow_call:
 
-concurrency:
-  group: api-image-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency: # no incluye deploy, que puede esperar horas tu aprobación
+      group: api-image-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       id-token: write # entrar a Azure con OIDC
       contents: read
@@ -59,6 +58,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     permissions:
+      id-token: write
       contents: write # guardar el tag nuevo en el repo
       packages: read
     uses: ./.github/workflows/deploy.yml

@@ -34,6 +34,25 @@ def build(demand: pd.DataFrame, temperature: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(frames).reset_index().sort_values(["target_hour", "region"], ignore_index=True)
 
 
+def prefer_served(dataset: pd.DataFrame, served: pd.DataFrame) -> pd.DataFrame:
+    """Cambia las features recalculadas por las que de verdad se publicaron a esa hora.
+
+    La EIA corrige la demanda después de publicarla: recalcular con la historia usa valores que no
+    existían al predecir. Lo servido no tiene ese problema.
+    """
+    if served.empty:
+        return dataset
+    keys = ["region", "target_hour"]
+    columns = ["issue_time", "data_hour", *FEATURE_COLUMNS]
+    left = dataset.set_index(keys)
+    right = served.drop_duplicates(keys, keep="last").set_index(keys)
+    common = left.index.intersection(right.index)
+    for column in columns:
+        values = right.loc[common, column].astype(left[column].dtype)
+        left.loc[common, column] = values
+    return left.reset_index()[dataset.columns]
+
+
 def _region(frame: pd.DataFrame, code: str) -> pd.DataFrame:
     return frame[frame["region"] == code].set_index("hour").drop(columns="region").sort_index()
 
@@ -51,7 +70,9 @@ def main() -> None:
     temperature = pd.read_parquet(data / "temperature_history.parquet")
     require(demand, DEMAND_HISTORY, "eia_history")
     require(temperature, TEMPERATURE_HISTORY, "temperature_history")
-    dataset = build(demand, temperature)
+    dataset = prefer_served(
+        build(demand, temperature), pd.read_parquet(data / "offline_features.parquet")
+    )
     require(dataset, TRAINING, "training")
     dataset.to_parquet(data / "training.parquet", index=False)
     print(dataset.groupby("region")["target_hour"].agg(["count", "min", "max"]))

@@ -9,6 +9,15 @@ stages:
     outs:
       - data/eia_history.parquet
       - data/temperature_history.parquet
+  # Lo que publicó el feature-job hasta history.end. Necesita sesión en Azure.
+  offline:
+    cmd: uv run python -m training.offline
+    deps:
+      - src/training/offline.py
+    params:
+      - history.end
+    outs:
+      - data/offline_features.parquet
   features:
     cmd: uv run python -m training.dataset
     deps:
@@ -16,6 +25,7 @@ stages:
       - src/training/dataset.py
       - data/eia_history.parquet
       - data/temperature_history.parquet
+      - data/offline_features.parquet
     outs:
       - data/training.parquet
   train:

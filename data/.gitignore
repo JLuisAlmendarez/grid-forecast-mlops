@@ -2,3 +2,4 @@
 /eia_history.parquet
 /temperature_history.parquet
 /training.parquet
+/offline_features.parquet

@@ -48,6 +48,7 @@ dev = [
 ]
 # Solo para registrar el modelo en MLflow (model.yml).
 registry = [
+    "grid-forecast-mlops[azure]", # leer el Parquet del feature-job
     "azure-identity>=1.27.1",
     "azureml-mlflow>=1.62.0.post7",
     "matplotlib>=3.10",

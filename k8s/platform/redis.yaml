@@ -18,6 +18,7 @@ spec:
       selfHeal: true
     retry:
       limit: 20
+      refresh: true # si llega un commit nuevo, reintenta con ese
       backoff:
         duration: 10s
         factor: 2

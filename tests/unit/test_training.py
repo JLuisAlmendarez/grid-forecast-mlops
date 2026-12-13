@@ -5,10 +5,11 @@ import pytest
 from features.compute import HORIZON, PUBLICATION_LAG
 from features.matrix import MODEL_COLUMNS, SCALE, model_matrix
 from features.regions import REGIONS
-from training.dataset import build_region
+from training.dataset import build_region, prefer_served
 from training.evaluate import summarize, windows
 from training.export import check_metrics, check_plausible, convert, max_relative_difference
 from training.model import fit, predict
+from training.offline import read_features
 
 PARAMS = {"max_iter": 20, "random_state": 0}
 
@@ -91,3 +92,19 @@ def test_export_stops_on_implausible_predictions():
     check_plausible(results)
     with pytest.raises(SystemExit, match="ERCO"):
         check_plausible(results.assign(prediction=[110.0, 900.0]))
+
+
+def test_served_features_replace_the_recomputed_ones(dataset, tmp_path):
+    served = dataset.iloc[[5, 6]].drop(columns=["demand_mwh", "eia_forecast_mwh"])
+    served = served.assign(demand_last=7.0, feature_version=["1", "0"])  # la segunda es vieja
+    for day, rows in (("2026-06-20", served), ("2026-07-30", served.assign(demand_last=8.0))):
+        folder = tmp_path / f"features/date={day}"
+        folder.mkdir(parents=True)
+        rows.to_parquet(folder / "00.parquet", index=False)
+
+    read = read_features(str(tmp_path), "2026-07-01")  # la del 30 de julio queda fuera
+    assert len(read) == 1
+    merged = prefer_served(dataset, read)
+    assert merged["demand_last"].iloc[5] == 7.0
+    pd.testing.assert_frame_equal(merged.drop(index=5), dataset.drop(index=5))
+    assert prefer_served(dataset, read.iloc[:0]) is dataset

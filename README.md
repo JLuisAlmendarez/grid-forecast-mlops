@@ -72,7 +72,7 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `infra/terraform/base` | Resource group, storage y permisos de datos |
 | `infra/terraform/aks-ephemeral` | Clúster de AKS, en su propio grupo. Cobra por hora: se enciende para usarlo y se destruye |
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
-| `docs/adr` | Decisiones de diseño: [OIDC sin secretos](docs/adr/0001-oidc-sin-secretos.md) y [clúster efímero](docs/adr/0002-cluster-efimero.md) |
+| `docs/adr` | Decisiones de diseño: [OIDC sin secretos](docs/adr/0001-oidc-sin-secretos.md), [clúster efímero](docs/adr/0002-cluster-efimero.md), [modelo y referencias](docs/adr/0003-modelo-y-baselines.md), [MLflow](docs/adr/0004-mlflow-en-azure-ml.md) y [ONNX](docs/adr/0005-servir-en-onnx.md) |
 | `k8s/bootstrap` | Argo CD y la Application raíz |
 | `k8s/platform` | Las Applications de Argo CD: Prometheus, Grafana, Loki, Tempo, OTel, el Gateway y las apps |
 | `k8s/apps` | Redis, el feature-job y la API, con Kustomize |

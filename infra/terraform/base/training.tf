@@ -5,8 +5,10 @@ data "azurerm_user_assigned_identity" "github" {
 }
 
 # Solo lectura: los datos nuevos los sube una persona con dvc push.
-resource "azurerm_role_assignment" "github_dvc" {
-  scope                = azurerm_storage_container.data["dvc"].id
+resource "azurerm_role_assignment" "github_data" {
+  for_each = azurerm_storage_container.data # la historia de DVC y lo que publicó el feature-job
+
+  scope                = each.value.id
   role_definition_name = "Storage Blob Data Reader"
   principal_id         = data.azurerm_user_assigned_identity.github.principal_id
   principal_type       = "ServicePrincipal"
@@ -17,4 +19,9 @@ resource "azurerm_role_assignment" "github_mlflow" {
   role_definition_name = "AzureML Data Scientist"
   principal_id         = data.azurerm_user_assigned_identity.github.principal_id
   principal_type       = "ServicePrincipal"
+}
+
+moved {
+  from = azurerm_role_assignment.github_dvc
+  to   = azurerm_role_assignment.github_data["dvc"]
 }
