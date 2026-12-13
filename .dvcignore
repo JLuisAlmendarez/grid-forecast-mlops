@@ -1,3 +1,2 @@
-# Add patterns of files dvc should ignore, which could improve
-# the performance. Learn more at
-# https://dvc.org/doc/user-guide/dvcignore
+# Las pruebas crean __pycache__ dentro de src; sin esto DVC cree que el código cambió y rehace todo.
+__pycache__/

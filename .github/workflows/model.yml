@@ -12,6 +12,7 @@ on:
       - "params.yaml"
       - "dvc.yaml"
       - "dvc.lock"
+      - ".dvcignore"
       - ".github/workflows/model.yml"
   push:
     branches: [main]
