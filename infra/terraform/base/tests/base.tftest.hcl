@@ -11,6 +11,12 @@ mock_provider "azurerm" {
     }
   }
 
+  mock_data "azurerm_user_assigned_identity" {
+    defaults = {
+      principal_id = "00000000-0000-0000-0000-000000000000"
+    }
+  }
+
   # Los recursos que otros referencian necesitan un ID con la forma que Azure usa.
   mock_resource "azurerm_resource_group" {
     defaults = {
@@ -25,6 +31,11 @@ mock_provider "azurerm" {
   mock_resource "azurerm_storage_container" {
     defaults = {
       id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/stprueba/blobServices/default/containers/offline"
+    }
+  }
+  mock_resource "azurerm_machine_learning_workspace" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.MachineLearningServices/workspaces/mlw-prueba"
     }
   }
   mock_resource "azurerm_key_vault" {
