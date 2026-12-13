@@ -14,8 +14,9 @@ from skl2onnx import to_onnx
 
 from features.compute import FEATURE_VERSION
 from features.matrix import MODEL_COLUMNS, model_matrix
+from training.dataset import TARGET
 from training.evaluate import windows
-from training.model import load_params
+from training.model import load_params, predict
 
 
 def check_metrics(metrics: dict[str, Any], min_improvement: float) -> None:
@@ -27,6 +28,17 @@ def check_metrics(metrics: dict[str, Any], min_improvement: float) -> None:
     }
     if failing:
         raise SystemExit(f"no mejoran {min_improvement:.0%} a la regla ingenua: {failing}")
+
+
+def check_plausible(results: pd.DataFrame) -> None:
+    """Ninguna predicción del backtest se aleja mucho de lo que la región ha consumido."""
+    for code, group in results.groupby("region"):
+        low, high = group[TARGET].min() * 0.5, group[TARGET].max() * 1.5
+        outside = group[~group["prediction"].between(low, high)]
+        if len(outside):
+            raise SystemExit(
+                f"{code}: {len(outside)} predicciones fuera de {low:.0f}-{high:.0f} MWh"
+            )
 
 
 def convert(model: Any, trained_until: str) -> bytes:
@@ -62,6 +74,7 @@ def main() -> None:
     onnx = convert(model, dataset["target_hour"].max().isoformat())
 
     test = pd.concat([month for _, _, month in windows(dataset, **params["backtest"])])
+    check_plausible(test.assign(prediction=predict(model, test)))
     difference = max_relative_difference(model, onnx, model_matrix(test))
     print(f"diferencia relativa máxima entre scikit-learn y ONNX: {difference:.2e}")
     if difference > limits["max_onnx_relative_difference"]:

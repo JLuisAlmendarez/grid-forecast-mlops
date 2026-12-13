@@ -3,10 +3,12 @@
 from pathlib import Path
 
 import pandas as pd
+from pandera.pandas import DataFrameSchema
 
 from features.compute import FEATURE_COLUMNS, compute_features
 from features.quality import clean_history
 from features.regions import REGIONS, Region
+from features.schema import DEMAND_HISTORY, TEMPERATURE_HISTORY, TRAINING, problems
 
 TARGET = "demand_mwh"
 EIA_FORECAST = "eia_forecast_mwh"
@@ -36,12 +38,21 @@ def _region(frame: pd.DataFrame, code: str) -> pd.DataFrame:
     return frame[frame["region"] == code].set_index("hour").drop(columns="region").sort_index()
 
 
+def require(frame: pd.DataFrame, schema: DataFrameSchema, name: str) -> None:
+    found = problems(frame, schema)
+    if found:
+        detail = "\n".join(found[:20])
+        raise SystemExit(f"{name} no cumple su esquema ({len(found)} problemas):\n{detail}")
+
+
 def main() -> None:
     data = Path("data")
-    dataset = build(
-        pd.read_parquet(data / "eia_history.parquet"),
-        pd.read_parquet(data / "temperature_history.parquet"),
-    )
+    demand = pd.read_parquet(data / "eia_history.parquet")
+    temperature = pd.read_parquet(data / "temperature_history.parquet")
+    require(demand, DEMAND_HISTORY, "eia_history")
+    require(temperature, TEMPERATURE_HISTORY, "temperature_history")
+    dataset = build(demand, temperature)
+    require(dataset, TRAINING, "training")
     dataset.to_parquet(data / "training.parquet", index=False)
     print(dataset.groupby("region")["target_hour"].agg(["count", "min", "max"]))
 

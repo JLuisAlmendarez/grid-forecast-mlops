@@ -10,6 +10,7 @@ dependencies = [
     "httpx>=0.28",
     "numpy>=2.1",
     "pandas>=3",
+    "pandera[pandas]>=0.27",
     "pyarrow>=18",
     "redis>=5.2",
 ]
@@ -41,9 +42,16 @@ dev = [
     "ruff>=0.8",
     "testcontainers[redis]>=4.9",
 ]
+# Solo para registrar el modelo en MLflow (model.yml).
+registry = [
+    "azure-identity>=1.27.1",
+    "azureml-mlflow>=1.62.0.post7",
+    "matplotlib>=3.10",
+    "mlflow-skinny>=3", # azureml-mlflow fija la versión máxima
+]
 
 [tool.uv]
-default-groups = ["dev", "training"]
+default-groups = ["dev", "training", "registry"]
 
 [build-system]
 requires = ["hatchling"]

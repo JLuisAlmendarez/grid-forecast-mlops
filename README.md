@@ -2,7 +2,7 @@
 
 Un feature store pequeño para pronosticar la demanda eléctrica de 5 regiones de EE. UU. con 24 horas de anticipación, con datos que llegan cada hora.
 
-**Estado:** el `feature-job` y el entrenamiento del modelo funcionan en local. Faltan la API, el registro en MLflow, el despliegue en AKS y la observabilidad de la aplicación.
+**Estado:** el `feature-job` corre en el AKS y el modelo se entrena con DVC y se registra en MLflow desde GitHub Actions. Faltan la API y la observabilidad de la aplicación.
 
 ## Cómo funciona hoy
 
@@ -41,6 +41,8 @@ Un solo `HistGradientBoostingRegressor` para las 5 regiones. Backtesting de 12 m
 Mejora al menos 52% a la regla ingenua en cada región. Al pronóstico oficial lo supera en CISO y lo empata en PJM; en ERCO, MISO y NYIS el oficial es mejor. En NYIS, junio y julio pasan de 5%. El detalle por mes está en `reports/backtest.csv`.
 
 `UV_ENV_FILE=.env dvc repro` corre todo: descarga, features, entrenamiento, evaluación y export a ONNX. Los parámetros están en `params.yaml`. El export falla si alguna región no mejora 20% a la regla ingenua o si ONNX difiere de scikit-learn en más de 0.1%.
+
+`make train` corre lo que haya cambiado y sube los resultados. Al llegar a `main`, `model.yml` repite las validaciones y, si el modelo es nuevo, lo registra en MLflow (Azure ML) como `champion`.
 
 ## Pruebas
 

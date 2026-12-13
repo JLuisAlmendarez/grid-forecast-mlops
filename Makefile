@@ -24,7 +24,7 @@ help: ## Muestra esta lista
 
 ##@ En tu máquina (gratis)
 
-.PHONY: redis job stop test test-infra
+.PHONY: redis job stop test train test-infra
 redis: ## Inicia Redis en Docker
 	@docker start grid-redis >/dev/null 2>&1 || docker run -d --name grid-redis -p 6379:6379 redis:8-alpine >/dev/null
 	@echo "Redis listo en localhost:6379"
@@ -39,6 +39,10 @@ test: ## Corre las pruebas, pyright y ruff
 	uv run pytest
 	uv run pyright
 	uv run ruff check
+
+train: ## Corre el pipeline de DVC: solo lo que cambió, y sube los resultados
+	uvx --from 'dvc[azure]==3.67.1' dvc repro
+	uvx --from 'dvc[azure]==3.67.1' dvc push
 
 test-infra: ## Prueba la infraestructura (Azure simulado), tflint y los manifiestos
 	tofu -chdir=infra/terraform/base test

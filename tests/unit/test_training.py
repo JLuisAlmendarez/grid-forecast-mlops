@@ -7,7 +7,7 @@ from features.matrix import MODEL_COLUMNS, SCALE, model_matrix
 from features.regions import REGIONS
 from training.dataset import build_region
 from training.evaluate import summarize, windows
-from training.export import check_metrics, convert, max_relative_difference
+from training.export import check_metrics, check_plausible, convert, max_relative_difference
 from training.model import fit, predict
 
 PARAMS = {"max_iter": 20, "random_state": 0}
@@ -82,3 +82,12 @@ def test_export_stops_if_any_region_is_not_good_enough():
     with pytest.raises(SystemExit, match="PJM"):
         check_metrics({"regions": regions}, 0.2)
     check_metrics({"regions": regions}, 0.05)
+
+
+def test_export_stops_on_implausible_predictions():
+    results = pd.DataFrame(
+        {"region": "ERCO", "demand_mwh": [100.0, 200.0], "prediction": [110.0, 190.0]}
+    )
+    check_plausible(results)
+    with pytest.raises(SystemExit, match="ERCO"):
+        check_plausible(results.assign(prediction=[110.0, 900.0]))

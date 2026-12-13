@@ -14,6 +14,8 @@ from feature_job.stores import OfflineStore, OnlineStore
 from features.compute import FEATURE_VERSION, PUBLICATION_LAG, compute_features, required_hours
 from features.quality import check_demand
 from features.regions import Region
+from features.schema import FEATURES
+from features.schema import problems as schema_problems
 from sources.http import SourceError
 
 log = logging.getLogger(__name__)
@@ -108,4 +110,7 @@ def _build(
     )
     if bool(frame.isna().any(axis=None)):
         raise RejectedError("el pronóstico de temperatura está incompleto", 1)
+    invalid = schema_problems(frame, FEATURES)
+    if invalid:
+        raise RejectedError("; ".join(invalid[:5]), len(invalid))
     return frame

@@ -35,13 +35,13 @@ stages:
       size: 1475785
     - path: src/features
       hash: md5
-      md5: 3cc83f2e9e479c78a71dda433a253097.dir
-      size: 9293
-      nfiles: 6
+      md5: f75e2019fa4f0b1ee7d8f296b5b3e24e.dir
+      size: 12612
+      nfiles: 7
     - path: src/training/dataset.py
       hash: md5
-      md5: 87ad8018dd5aa7ec04529b161446bf6b
-      size: 1907
+      md5: 1db14273e32cd1172efa56340358d06f
+      size: 2486
     outs:
     - path: data/training.parquet
       hash: md5
@@ -137,8 +137,8 @@ stages:
       size: 4334768
     - path: src/training/export.py
       hash: md5
-      md5: f9953530de26849d95304895f4d6b958
-      size: 2655
+      md5: b83a3653d9bf5b0d5006e0c4b229ae8a
+      size: 3259
     params:
       params.yaml:
         backtest:
