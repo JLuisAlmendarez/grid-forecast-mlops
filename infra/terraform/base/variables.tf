@@ -30,3 +30,9 @@ variable "subscription_id" {
   description = "Suscripción de Azure donde se crean los recursos."
   default     = null
 }
+
+variable "monthly_budget" {
+  type        = number
+  description = "Presupuesto mensual en USD, la moneda de facturación de la cuenta."
+  default     = 10
+}
