@@ -8,4 +8,4 @@ resources:
 images:
   - name: api
     newName: ghcr.io/jluisalmendarez/grid-forecast-api
-    newTag: pendiente
+    newTag: 41bef8c8feda9cad93bba4749ab85fbcd6ef3319-v1
