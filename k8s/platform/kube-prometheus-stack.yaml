@@ -38,6 +38,12 @@ spec:
               serve_from_sub_path: true
             security:
               cookie_secure: true
+          serviceMonitor:
+            path: /grafana/metrics
+          sidecar:
+            datasources:
+              alertmanager:
+                enabled: false
           additionalDataSources:
             - name: Loki
               type: loki
