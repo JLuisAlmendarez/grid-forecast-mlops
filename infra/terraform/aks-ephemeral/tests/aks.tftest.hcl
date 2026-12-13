@@ -1,5 +1,11 @@
 # Corre sin credenciales ni recursos reales: Azure está simulado y solo se revisa el plan.
-mock_provider "azurerm" {}
+mock_provider "azurerm" {
+  mock_data "azurerm_user_assigned_identity" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-prueba"
+    }
+  }
+}
 
 run "costo_acotado" {
   command = plan
@@ -25,6 +31,11 @@ run "pods_sin_llaves" {
   assert {
     condition     = azurerm_kubernetes_cluster.main.oidc_issuer_enabled && azurerm_kubernetes_cluster.main.workload_identity_enabled
     error_message = "Los pods entran a Azure con Workload Identity, que necesita el emisor OIDC."
+  }
+
+  assert {
+    condition     = azurerm_federated_identity_credential.feature_job.subject == "system:serviceaccount:apps:feature-job"
+    error_message = "Solo el ServiceAccount del feature-job debe poder usar su identidad."
   }
 }
 

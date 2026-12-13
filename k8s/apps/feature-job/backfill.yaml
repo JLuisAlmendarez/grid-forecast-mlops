@@ -1,0 +1,68 @@
+# Corre una vez después de cada sincronización, para no esperar a la siguiente hora en punto. Es el
+# mismo job: cada corrida descarga los 8 días que necesita, así que también llena un Redis vacío.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: feature-job-backfill
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 6 # Redis puede tardar en estar listo
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: feature-job
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: feature-job
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: feature-job
+          image: feature-job
+          env:
+            - name: EIA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: feature-job
+                  key: EIA_API_KEY
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis
+                  key: REDIS_PASSWORD
+            - name: REDIS_URL
+              value: redis://:$(REDIS_PASSWORD)@redis.apps.svc.cluster.local:6379/0
+            - name: OFFLINE_URI
+              value: abfs://offline
+            - name: AZURE_STORAGE_ACCOUNT
+              value: stgridforecastdevwcus
+            - name: AZURE_CLIENT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: feature-job-azure # lo crea infra/bootstrap-cluster.sh
+                  key: client_id
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

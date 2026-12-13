@@ -36,7 +36,8 @@ def main() -> int:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for noisy in ("httpx", "azure"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
     offline_uri = os.environ["OFFLINE_URI"]
     # En Azure entra con Workload Identity: anon=False hace que adlfs use DefaultAzureCredential.

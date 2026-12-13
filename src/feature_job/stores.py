@@ -65,13 +65,16 @@ class OfflineStore:
         # fsspec no publica tipos.
         fs, root = cast("tuple[Any, str]", fsspec.core.url_to_fs(uri, **storage_options))  # pyright: ignore[reportUnknownMemberType]
         self._fs = fs
+        # En Azure las carpetas se crean solas, y hacerlo a mano pide permisos sobre toda la cuenta.
+        self._needs_folders = "file" in fs.protocol
         self._root = root
 
     def write(self, features: pd.DataFrame, issue: pd.Timestamp) -> str:
         """Un archivo por hora de emisión: repetir una corrida lo sobrescribe, no lo duplica."""
         folder = f"{self._root}/features/date={issue:%Y-%m-%d}"
         path = f"{folder}/{issue:%H}.parquet"
-        self._fs.makedirs(folder, exist_ok=True)
+        if self._needs_folders:
+            self._fs.makedirs(folder, exist_ok=True)
         with self._fs.open(path, "wb") as file:
             features.reset_index().to_parquet(file, index=False)
         return path

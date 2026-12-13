@@ -1,0 +1,51 @@
+name: deploy
+
+# Escribe en Git el tag que debe correr; Argo CD lo aplica si el clúster está encendido.
+# Lo llama app.yml al publicar una imagen. A mano sirve para volver a una versión anterior.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag de la imagen (el SHA del commit)"
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la imagen (el SHA del commit)"
+        type: string
+        required: true
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  feature-job:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      IMAGE: ghcr.io/jluisalmendarez/grid-forecast-feature-job
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+      - name: La imagen existe
+        run: |
+          [[ "$TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::El tag debe ser el SHA completo de un commit"; exit 1; }
+          echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker manifest inspect "$IMAGE:$TAG" >/dev/null
+      - name: Actualizar el tag
+        run: |
+          file=k8s/apps/feature-job/kustomization.yaml
+          sed -i "s/^    newTag: .*/    newTag: $TAG/" "$file"
+          git diff --quiet && { echo "Ya estaba en $TAG"; exit 0; }
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
+          git commit -am "deploy: feature-job ${TAG:0:7}"
+          git push

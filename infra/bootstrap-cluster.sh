@@ -14,6 +14,11 @@ az aks get-credentials --only-show-errors --overwrite-existing \
 
 "$repo/infra/load-secrets.sh"
 
+# No es un secreto, pero identifica la cuenta y el repositorio es público.
+kubectl -n apps create configmap feature-job-azure --dry-run=client -o yaml \
+  --from-literal=client_id="$(az identity show --resource-group rg-gridforecast-dev-wcus \
+    --name id-gridforecast-feature-job-dev --query clientId -o tsv)" | kubectl apply -f -
+
 # Certificado autofirmado para el Gateway: cifra la contraseña de Grafana, aunque el navegador avise.
 # Let's Encrypt limita cuántas veces se puede pedir el mismo, y este clúster se crea casi a diario.
 host="gridforecast-dev.westcentralus.cloudapp.azure.com"
@@ -39,7 +44,12 @@ count_ready() {
 import json, sys
 def ready(app):
     status = app.get("status", {})
-    return status.get("health", {}).get("status") == "Healthy" and status.get("sync", {}).get("status") == "Synced"
+    return (
+        status.get("health", {}).get("status") == "Healthy"
+        and status.get("sync", {}).get("status") == "Synced"
+        # Incluye los hooks: la primera corrida del feature-job debe terminar bien.
+        and status.get("operationState", {}).get("phase") == "Succeeded"
+    )
 print(sum(ready(app) for app in json.load(sys.stdin)["items"]))'
 }
 expected="$(grep -l '^kind: Application$' "$repo"/k8s/platform/*.yaml "$repo"/k8s/bootstrap/*.yaml | wc -l)"

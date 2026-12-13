@@ -71,7 +71,8 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
 | `docs/adr` | Decisiones de diseño: [OIDC sin secretos](docs/adr/0001-oidc-sin-secretos.md) y [clúster efímero](docs/adr/0002-cluster-efimero.md) |
 | `k8s/bootstrap` | Argo CD y la Application raíz |
-| `k8s/platform` | Lo que Argo CD despliega en el AKS: Prometheus, Grafana, Loki, Tempo, OTel y el Gateway |
+| `k8s/platform` | Las Applications de Argo CD: Prometheus, Grafana, Loki, Tempo, OTel, el Gateway y las apps |
+| `k8s/apps` | Redis y el feature-job, con Kustomize |
 
 ## Infraestructura con OpenTofu
 

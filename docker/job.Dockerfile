@@ -8,6 +8,8 @@ COPY src ./src
 RUN uv sync --frozen --no-default-groups --extra azure --no-editable
 
 FROM python:3.13-slim
+# Parches de Debian que la imagen base aún no trae. pip se quita porque el job no lo usa.
+RUN apt-get update && apt-get upgrade -y && apt-get clean && pip uninstall -y pip
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 USER 65532:65532

@@ -8,6 +8,7 @@ on:
       - "docker/**"
       - "pyproject.toml"
       - "uv.lock"
+      - ".trivyignore"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
@@ -36,10 +37,60 @@ jobs:
         run: uv run coverage report --include="src/features/*" --fail-under=80
 
   image:
+    needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # publicar en GHCR
+    env:
+      IMAGE: ghcr.io/jluisalmendarez/grid-forecast-feature-job:${{ github.sha }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Construir la imagen del job
-        run: docker build -f docker/job.Dockerfile -t feature-job:ci .
+        run: |
+          docker build -f docker/job.Dockerfile -t "$IMAGE" \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} .
       - name: La imagen arranca
-        run: docker run --rm --entrypoint python feature-job:ci -c "import feature_job.job, adlfs"
+        run: docker run --rm --entrypoint python "$IMAGE" -c "import feature_job.job, adlfs"
+      # Solo bloquea lo que ya tiene parche.
+      - name: Escanear con Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          skip-setup-trivy: true
+          image-ref: ${{ env.IMAGE }}
+          format: cyclonedx
+          output: sbom.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-feature-job
+          path: sbom.cdx.json
+      - name: Entrar a GHCR
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publicar
+        if: github.ref == 'refs/heads/main'
+        run: docker push "$IMAGE"
+
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write # guardar el tag nuevo en el repo
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: ${{ github.sha }}

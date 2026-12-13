@@ -1,0 +1,8 @@
+# Excepciones de Trivy. Cada una lleva su motivo y una fecha en la que hay que volver a revisarla.
+
+# Ni la API del AKS, ni los storage, ni el Key Vault limitan por IP: GitHub Actions entra desde
+# direcciones que cambian en cada corrida. Todos exigen identidad de Entra ID o credenciales del
+# clúster, y los storage no aceptan llaves.
+AZU-0041 exp:2027-06-30
+AZU-0012 exp:2027-06-30
+AZU-0013 exp:2027-06-30

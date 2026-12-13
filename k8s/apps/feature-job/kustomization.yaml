@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apps
+resources:
+  - service-account.yaml
+  - cronjob.yaml
+  - backfill.yaml
+# deploy.yml actualiza este tag después de publicar la imagen.
+images:
+  - name: feature-job
+    newName: ghcr.io/jluisalmendarez/grid-forecast-feature-job
+    newTag: pendiente

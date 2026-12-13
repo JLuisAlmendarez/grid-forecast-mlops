@@ -1,0 +1,21 @@
+name: k8s
+
+on:
+  pull_request:
+    paths: &paths
+      - "k8s/**"
+      - ".github/workflows/k8s.yml"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: kubeconform
+        run: ./k8s/validate.sh

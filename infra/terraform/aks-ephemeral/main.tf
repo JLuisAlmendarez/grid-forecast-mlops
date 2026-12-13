@@ -27,7 +27,10 @@ resource "azurerm_kubernetes_cluster" "main" {
   location            = azurerm_resource_group.aks.location
   dns_prefix          = "gridforecast-${var.environment}"
   sku_tier            = "Free"
-  kubernetes_version  = "1.36"
+
+  role_based_access_control_enabled = true
+
+  kubernetes_version = "1.36"
 
   # Para que los pods entren a Azure con su ServiceAccount, sin llaves.
   oidc_issuer_enabled       = true
@@ -59,8 +62,26 @@ resource "azurerm_kubernetes_cluster" "main" {
   network_profile {
     network_plugin      = "azure"
     network_plugin_mode = "overlay"
+    network_data_plane  = "cilium"
+    network_policy      = "cilium" # para las NetworkPolicy de k8s/apps
     load_balancer_sku   = "standard"
   }
 
   tags = local.tags
+}
+
+# ---------- Workload Identity ----------
+
+data "azurerm_user_assigned_identity" "feature_job" {
+  name                = "id-gridforecast-feature-job-${var.environment}"
+  resource_group_name = "rg-gridforecast-${local.suffix}"
+}
+
+# Solo el ServiceAccount feature-job del namespace apps puede usar esa identidad.
+resource "azurerm_federated_identity_credential" "feature_job" {
+  name                      = "aks-feature-job"
+  user_assigned_identity_id = data.azurerm_user_assigned_identity.feature_job.id
+  issuer                    = azurerm_kubernetes_cluster.main.oidc_issuer_url
+  audience                  = ["api://AzureADTokenExchange"]
+  subject                   = "system:serviceaccount:apps:feature-job"
 }

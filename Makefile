@@ -9,6 +9,7 @@ export KUBECONFIG := $(CURDIR)/.kube/aks
 
 AKS_GROUP := rg-gridforecast-aks-dev-wcus
 AKS_NAME  := aks-gridforecast-dev-wcus
+REGION    ?= ERCO
 
 # Lanza el workflow tofu-aks y espera a que termine; falla si el workflow falla.
 define run_workflow
@@ -39,15 +40,16 @@ test: ## Corre las pruebas, pyright y ruff
 	uv run pyright
 	uv run ruff check
 
-test-infra: ## Prueba la infraestructura con Azure simulado y corre tflint
+test-infra: ## Prueba la infraestructura (Azure simulado), tflint y los manifiestos
 	tofu -chdir=infra/terraform/base test
 	tofu -chdir=infra/terraform/aks-ephemeral test
 	docker run --rm -v "$(CURDIR)":/data --entrypoint sh ghcr.io/terraform-linters/tflint:v0.66.0 \
 	  -c 'tflint --init >/dev/null && tflint --recursive --config /data/.tflint.hcl'
+	./k8s/validate.sh
 
 ##@ En Azure (el clúster cobra unos 0.26 USD por hora)
 
-.PHONY: up down status kube grafana argocd
+.PHONY: up down status features kube grafana argocd
 up: ## Enciende el AKS con todo instalado (unos 10 minutos)
 	@$(call run_workflow,up)
 	@$(MAKE) --no-print-directory status
@@ -64,6 +66,10 @@ status: ## Dice si el AKS está encendido y qué tiene instalado
 	else \
 	  echo "AKS: apagado"; \
 	fi
+
+features: kube ## Muestra las features de una región en el AKS (REGION=ERCO)
+	@kubectl -n apps get cronjob,job,pod
+	@kubectl -n apps exec redis-0 -- redis-cli --no-auth-warning HGETALL features:region:$(REGION)
 
 kube: ## Baja las credenciales del AKS
 	@mkdir -p "$(dir $(KUBECONFIG))"
