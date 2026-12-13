@@ -1,0 +1,103 @@
+name: tofu-aks
+
+# El clúster cobra por hora, así que solo se enciende a mano:
+# - pull_request: formato, validate y plan.
+# - workflow_dispatch: "up" lo crea y lo deja listo; "down" lo destruye.
+# - schedule: lo destruye cada noche, por si quedó encendido (07:00 UTC, 01:00 en CDMX).
+# Un push a main nunca lo enciende.
+
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/aks-ephemeral/**"
+      - ".github/workflows/tofu-aks.yml"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "up = encender, down = destruir"
+        type: choice
+        options: [up, down]
+        default: down
+  schedule:
+    - cron: "0 7 * * *"
+
+# Nunca dos a la vez: comparten el estado.
+concurrency:
+  group: tofu-aks
+  cancel-in-progress: false
+
+permissions:
+  id-token: write   # pedir el token OIDC a GitHub
+  contents: read    # leer el código
+
+env:
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ARM_USE_OIDC: "true"
+  TF_IN_AUTOMATION: "true"
+  DOWN: ${{ github.event_name == 'schedule' || inputs.action == 'down' }}
+
+jobs:
+  tofu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: infra/terraform/aks-ephemeral
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Instalar OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: "1.13.11"
+          tofu_wrapper: false
+
+      - name: Init
+        run: tofu init -input=false
+
+      - name: Formato y validate
+        if: env.DOWN != 'true'
+        run: tofu fmt -check -recursive && tofu validate
+
+      - name: Plan (pull request)
+        if: github.event_name == 'pull_request'
+        run: tofu plan -input=false
+
+      - name: Crear el clúster (up)
+        if: inputs.action == 'up'
+        run: tofu apply -input=false -auto-approve
+
+      - name: Destruir el clúster (down o nocturno)
+        if: env.DOWN == 'true'
+        run: tofu destroy -input=false -auto-approve
+
+      - name: Entrar a Azure
+        if: github.event_name != 'pull_request'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Instalar Argo CD y cargar los secretos (up)
+        if: inputs.action == 'up'
+        working-directory: .
+        run: ./infra/bootstrap-cluster.sh
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+
+      # No confía en el estado: si algo quedó vivo en Azure, el workflow falla y GitHub avisa.
+      - name: Comprobar que no queda nada (down o nocturno)
+        if: env.DOWN == 'true'
+        run: |
+          left="$(az group list --query "[?starts_with(name, 'rg-gridforecast-aks-')].name" -o tsv)"
+          if [[ -n "$left" ]]; then
+            echo "::error::Siguen existiendo: $left"
+            exit 1
+          fi

@@ -74,7 +74,7 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 
 ## Infraestructura con OpenTofu
 
-El estado vive en Azure Storage, con un contenedor por módulo y sin llaves de acceso. `infra/bootstrap-state.sh` crea ese storage una sola vez. GitHub Actions aplica `base`; `ci-credentials` se aplica a mano. Con el clúster encendido, `infra/bootstrap-cluster.sh` instala Argo CD y le entrega `k8s/platform`. También crea los Secrets de las apps con los valores de `.env` (`infra/load-secrets.sh`).
+El estado vive en Azure Storage, con un contenedor por módulo y sin llaves de acceso. `infra/bootstrap-state.sh` crea ese storage una sola vez. GitHub Actions aplica `base` en cada push; el AKS se enciende y se apaga a mano con el workflow `tofu-aks`, que además lo destruye cada noche; `ci-credentials` se aplica a mano. Con el clúster encendido, `infra/bootstrap-cluster.sh` instala Argo CD y le entrega `k8s/platform`. También crea los Secrets de las apps con los valores de `.env` (`infra/load-secrets.sh`).
 
 Cada módulo lee sus valores de un `terraform.tfvars` que Git ignora, no de variables de la terminal:
 
