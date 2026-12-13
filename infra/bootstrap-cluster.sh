@@ -16,6 +16,8 @@ az aks get-credentials --only-show-errors --overwrite-existing \
   --resource-group "$(tofu -chdir="$aks" output -raw resource_group_name)" \
   --name "$(tofu -chdir="$aks" output -raw cluster_name)"
 
+"$repo/infra/load-secrets.sh"
+
 kubectl create namespace openbao --dry-run=client -o yaml | kubectl apply -f -
 
 # No son secretos, pero identifican la cuenta y el repositorio es público.
