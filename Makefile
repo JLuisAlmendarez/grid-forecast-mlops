@@ -1,0 +1,71 @@
+# Atajos para iniciar y apagar los servicios. `make` sin nada muestra la lista.
+
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+.DEFAULT_GOAL := help
+
+# Credenciales del AKS dentro del repo (git las ignora), para no tocar tu ~/.kube/config.
+export KUBECONFIG := $(CURDIR)/.kube/aks
+
+AKS_GROUP := rg-gridforecast-aks-dev-wcus
+AKS_NAME  := aks-gridforecast-dev-wcus
+
+# Lanza el workflow tofu-aks y espera a que termine; falla si el workflow falla.
+define run_workflow
+url="$$(gh workflow run tofu-aks.yml --ref main -f action=$(1) | grep -o 'https://[^ ]*')"; \
+echo "$$url"; \
+gh run watch "$${url##*/}" --exit-status --interval 15 >/dev/null
+endef
+
+.PHONY: help
+help: ## Muestra esta lista
+	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-8s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+##@ En tu máquina (gratis)
+
+.PHONY: redis job stop test
+redis: ## Inicia Redis en Docker
+	@docker start grid-redis >/dev/null 2>&1 || docker run -d --name grid-redis -p 6379:6379 redis:8-alpine >/dev/null
+	@echo "Redis listo en localhost:6379"
+
+job: redis ## Calcula las features de las 5 regiones y las escribe en Redis
+	uv run --env-file .env feature-job
+
+stop: ## Detiene Redis
+	@docker stop grid-redis >/dev/null 2>&1 && echo "Redis detenido" || echo "Redis no estaba corriendo"
+
+test: ## Corre las pruebas, pyright y ruff
+	uv run pytest
+	uv run pyright
+	uv run ruff check
+
+##@ En Azure (el clúster cobra unos 0.26 USD por hora)
+
+.PHONY: up down status kube argocd
+up: ## Enciende el AKS con todo instalado (unos 7 minutos)
+	@$(call run_workflow,up)
+	@$(MAKE) --no-print-directory status
+	@echo "Está cobrando. Apágalo con: make down"
+
+down: ## Destruye el AKS (unos 5 minutos)
+	@$(call run_workflow,down)
+	@$(MAKE) --no-print-directory status
+
+status: ## Dice si el AKS está encendido y qué tiene instalado
+	@if [[ "$$(az group exists --name $(AKS_GROUP))" == true ]]; then \
+	  echo "AKS: ENCENDIDO"; \
+	  $(MAKE) --no-print-directory kube && kubectl -n argocd get applications; \
+	else \
+	  echo "AKS: apagado"; \
+	fi
+
+kube: ## Baja las credenciales del AKS
+	@mkdir -p "$(dir $(KUBECONFIG))"
+	@az aks get-credentials --resource-group $(AKS_GROUP) --name $(AKS_NAME) \
+	  --file "$(KUBECONFIG)" --overwrite-existing --only-show-errors
+
+argocd: kube ## Abre Argo CD en http://localhost:8080
+	@echo "http://localhost:8080  (Ctrl+C para cerrar)"
+	@echo "usuario: admin"
+	@echo "contraseña: $$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)"
+	@kubectl -n argocd port-forward service/argocd-server 8080:80 >/dev/null

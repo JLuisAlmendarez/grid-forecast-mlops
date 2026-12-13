@@ -20,11 +20,11 @@ Hace falta [uv](https://docs.astral.sh/uv/), Docker y una [API key de la EIA](ht
 
 ```bash
 cp .env.example .env   # y pon tu EIA_API_KEY
-docker run -d --name grid-redis -p 6379:6379 redis:8-alpine
-uv run --env-file .env feature-job
+make job               # inicia Redis y corre el job
 docker exec grid-redis redis-cli HGETALL features:region:ERCO
 ```
 
+`make` muestra todos los comandos, también los que encienden y apagan el AKS.
 
 ## Modelo
 
@@ -45,9 +45,8 @@ Mejora al menos 52% a la regla ingenua en cada región. Al pronóstico oficial l
 ## Pruebas
 
 ```bash
-uv run pytest                        # todo; la integración levanta un Redis con Docker
+make test                            # todo; la integración levanta un Redis con Docker
 uv run pytest -m "not integration"   # solo unitarias
-uv run pyright && uv run ruff check
 ```
 
 ## Evitar data leakage
