@@ -55,6 +55,34 @@ resource "azurerm_application_insights" "ml" {
   tags                = local.tags
 }
 
+# Con la identidad automática, Azure intenta asignarle roles que GitHub no puede repartir.
+resource "azurerm_user_assigned_identity" "ml" {
+  name                = "id-gridforecast-ml-${var.environment}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  tags                = local.tags
+}
+
+resource "azurerm_role_assignment" "ml_workspace" {
+  for_each = {
+    key_vault = azurerm_key_vault.ml.id
+    storage   = azurerm_storage_account.ml.id
+    insights  = azurerm_application_insights.ml.id
+  }
+
+  scope                = each.value
+  role_definition_name = "Grid Forecast ML Workspace" # lo define ci-credentials
+  principal_id         = azurerm_user_assigned_identity.ml.principal_id
+  principal_type       = "ServicePrincipal"
+}
+
+resource "azurerm_role_assignment" "ml_workspace_blob" {
+  scope                = azurerm_storage_account.ml.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_user_assigned_identity.ml.principal_id
+  principal_type       = "ServicePrincipal"
+}
+
 resource "azurerm_machine_learning_workspace" "main" {
   name                          = "mlw-gridforecast-${var.environment}"
   resource_group_name           = azurerm_resource_group.main.name
@@ -66,9 +94,17 @@ resource "azurerm_machine_learning_workspace" "main" {
   public_network_access_enabled = true       # GitHub Actions entra por internet, con Entra ID
   tags                          = local.tags
 
+  primary_user_assigned_identity = azurerm_user_assigned_identity.ml.id
+
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.ml.id]
   }
+
+  depends_on = [
+    azurerm_role_assignment.ml_workspace,
+    azurerm_role_assignment.ml_workspace_blob,
+  ]
 
   # Aquí viven los runs y el Model Registry.
   lifecycle {

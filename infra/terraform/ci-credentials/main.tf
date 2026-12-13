@@ -11,7 +11,10 @@ locals {
   }
   delegable_role_ids = join(", ", concat(
     values(local.delegable_roles),
-    [azurerm_role_definition.disk_attach.role_definition_id],
+    [
+      azurerm_role_definition.disk_attach.role_definition_id,
+      azurerm_role_definition.ml_workspace.role_definition_id,
+    ],
   ))
 
   github_repo = "JLuisAlmendarez@82072947/grid-forecast-mlops@1440189210"
@@ -37,6 +40,31 @@ resource "azurerm_role_definition" "disk_attach" {
       "Microsoft.Compute/disks/read",
       "Microsoft.Compute/disks/write",
     ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
+}
+
+# Lo que el workspace de Azure ML necesita de su Key Vault, su storage y su Application Insights.
+# Microsoft pide Contributor y Key Vault Administrator; con este rol no puede usar llaves, así que
+# GitHub puede asignarlo sin abrir una vía hacia la llave de OpenBao.
+resource "azurerm_role_definition" "ml_workspace" {
+  name        = "Grid Forecast ML Workspace"
+  scope       = data.azurerm_subscription.current.id
+  description = "Recursos de apoyo de un workspace de Azure ML."
+
+  permissions {
+    actions = [
+      "Microsoft.Insights/components/read",
+      "Microsoft.KeyVault/vaults/read",
+      "Microsoft.KeyVault/vaults/accessPolicies/write",
+      "Microsoft.Storage/storageAccounts/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/write",
+      "Microsoft.Storage/storageAccounts/fileServices/shares/read",
+      "Microsoft.Storage/storageAccounts/fileServices/shares/write",
+    ]
+    data_actions = ["Microsoft.KeyVault/vaults/secrets/*"]
   }
 
   assignable_scopes = [data.azurerm_subscription.current.id]
