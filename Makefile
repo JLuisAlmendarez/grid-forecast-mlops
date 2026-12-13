@@ -41,8 +41,8 @@ test: ## Corre las pruebas, pyright y ruff
 
 ##@ En Azure (el clúster cobra unos 0.26 USD por hora)
 
-.PHONY: up down status kube argocd
-up: ## Enciende el AKS con todo instalado (unos 7 minutos)
+.PHONY: up down status kube grafana argocd
+up: ## Enciende el AKS con todo instalado (unos 10 minutos)
 	@$(call run_workflow,up)
 	@$(MAKE) --no-print-directory status
 	@echo "Está cobrando. Apágalo con: make down"
@@ -63,6 +63,12 @@ kube: ## Baja las credenciales del AKS
 	@mkdir -p "$(dir $(KUBECONFIG))"
 	@az aks get-credentials --resource-group $(AKS_GROUP) --name $(AKS_NAME) \
 	  --file "$(KUBECONFIG)" --overwrite-existing --only-show-errors
+
+grafana: ## Muestra la dirección y el acceso de Grafana
+	@echo "https://gridforecast-dev.westcentralus.cloudapp.azure.com/grafana"
+	@echo "El navegador avisa porque el certificado es autofirmado; puedes continuar."
+	@echo "usuario: admin"
+	@echo "contraseña: $$(sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env)"
 
 argocd: kube ## Abre Argo CD en http://localhost:8080
 	@echo "http://localhost:8080  (Ctrl+C para cerrar)"

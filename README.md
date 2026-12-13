@@ -69,7 +69,8 @@ Cada feature usa solo lo que se sabía al predecir, y una prueba basada en propi
 | `infra/terraform/aks-ephemeral` | Clúster de AKS, en su propio grupo. Cobra por hora: se enciende para usarlo y se destruye |
 | `infra/terraform/ci-credentials` | Identidad de GitHub Actions en Azure, sin secretos (OIDC) |
 | `k8s/local` | Argo CD y observabilidad en kind |
-| `k8s/platform` | Lo que Argo CD despliega en el AKS |
+| `k8s/bootstrap` | Argo CD y la Application raíz |
+| `k8s/platform` | Lo que Argo CD despliega en el AKS: Prometheus, Grafana, Loki, Tempo, OTel y el Gateway |
 
 ## Infraestructura con OpenTofu
 
