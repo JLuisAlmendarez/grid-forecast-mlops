@@ -94,10 +94,12 @@ alerts: kube ## Muestra las alertas activas de la aplicación
 load-test: kube ## Prueba de carga con k6 (6 minutos); muestra cómo escala el HPA
 	@kubectl -n apps delete job load-test --ignore-not-found
 	@kubectl apply -k k8s/load-test
-	@kubectl -n apps wait --for=condition=ready pod -l app=load-test --timeout=90s >/dev/null
 	@kubectl -n apps get hpa api --watch & watcher=$$!; trap 'kill $$watcher 2>/dev/null' EXIT; \
-	  kubectl -n apps logs -f job/load-test | grep -vE '^(running|predict) '; \
-	  kubectl -n apps wait --for=condition=complete job/load-test --timeout=15s
+	  state=""; until [[ "$$state" =~ Complete|Failed ]]; do \
+	    sleep 5; state="$$(kubectl -n apps get job load-test -o jsonpath='{.status.conditions[*].type}')"; \
+	  done; \
+	  kubectl -n apps logs job/load-test; \
+	  [[ "$$state" =~ Complete ]]
 
 kube: ## Baja las credenciales del AKS
 	@mkdir -p "$(dir $(KUBECONFIG))"

@@ -325,7 +325,8 @@
             "showPoints": "never",
             "spanNulls": false
           },
-          "min": 0
+          "min": 0,
+          "noValue": "Sin horas medidas: hace falta una predicción de 24 horas antes"
         },
         "overrides": [
           {
@@ -434,23 +435,23 @@
       },
       "targets": [
         {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max by (region) (prediction_mape_24h_pct)",
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
           "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "max by (region) (model_backtest_mape_pct)",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (region) (prediction_mape_24h_pct)",
           "instant": true,
           "range": false,
           "format": "table"
@@ -576,6 +577,14 @@
               "Value #C": "Veces",
               "Value #D": "Horas medidas",
               "Value #E": "Última hora"
+            },
+            "indexByName": {
+              "region": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4,
+              "Value #E": 5
             }
           }
         }
@@ -869,7 +878,7 @@
       "id": 12,
       "type": "bargauge",
       "title": "Columnas con drift por región",
-      "description": "Avisa si pasa de la mitad",
+      "description": "Avisa si pasa de la mitad. Mide con al menos 12 horas de features en los últimos 7 días.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -986,7 +995,8 @@
               "type": "color-text"
             },
             "minWidth": 80
-          }
+          },
+          "noValue": "Sin medir: hacen falta 12 horas de features en los últimos 7 días"
         },
         "overrides": [
           {

@@ -7,6 +7,8 @@ const PEAK = Number(__ENV.PEAK || 150); // requests por segundo
 const HOLD = __ENV.HOLD || "4m";
 
 export const options = {
+  // El Service reparte conexiones, no requests: reutilizarlas dejaría sin trabajo a las réplicas nuevas.
+  noVUConnectionReuse: true,
   scenarios: {
     predict: {
       // Llegan al ritmo indicado aunque la API se atrase, como usuarios reales.

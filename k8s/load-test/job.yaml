@@ -21,7 +21,7 @@ spec:
       containers:
         - name: k6
           image: grafana/k6:2.4.0
-          args: [run, --no-usage-report, /scripts/predict.js]
+          args: [run, --quiet, --no-usage-report, /scripts/predict.js]
           env:
             - name: API_URL
               value: http://api.apps.svc.cluster.local
