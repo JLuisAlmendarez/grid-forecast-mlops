@@ -24,7 +24,7 @@ help: ## Muestra esta lista
 
 ##@ En tu máquina (gratis)
 
-.PHONY: redis job api drift stop test train test-infra
+.PHONY: redis job api drift stop test train experiments test-infra
 redis: ## Inicia Redis en Docker
 	@docker start grid-redis >/dev/null 2>&1 || docker run -d --name grid-redis -p 6379:6379 redis:8-alpine >/dev/null
 	@echo "Redis listo en localhost:6379"
@@ -52,6 +52,9 @@ test: ## Corre las pruebas, pyright y ruff
 train: ## Corre el pipeline de DVC: solo lo que cambió, y sube los resultados
 	uvx --from 'dvc[azure]==3.67.1' dvc repro
 	uvx --from 'dvc[azure]==3.67.1' dvc push
+
+experiments: ## Compara varios modelos y los registra en MLflow (NAMES="lineal 31-hojas" para algunos)
+	MLFLOW_TRACKING_URI="$$(./infra/mlflow-uri.sh)" uv run python -W ignore -m training.search $(NAMES)
 
 test-infra: ## Prueba la infraestructura (Azure simulado), tflint y los manifiestos
 	tofu -chdir=infra/terraform/base test
