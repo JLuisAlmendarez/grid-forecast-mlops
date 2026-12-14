@@ -3,7 +3,8 @@ name: tofu-aks
 # El clúster cobra por hora, así que solo se enciende a mano:
 # - pull_request: formato, validate y plan.
 # - workflow_dispatch: "up" lo crea y lo deja listo; "down" lo destruye.
-# - schedule: lo destruye cada noche, por si quedó encendido (07:00 UTC, 01:00 en CDMX).
+# - schedule: lo destruye una vez al día, por si quedó encendido. Está a las 07:00 UTC, pero GitHub lo ha
+#   atrasado entre 7 y 17 horas; por eso no toca un clúster con menos de 8 horas, que puede estar en uso.
 # Un push a main nunca lo enciende.
 
 on:
@@ -71,10 +72,6 @@ jobs:
         if: inputs.action == 'up'
         run: tofu apply -input=false -auto-approve
 
-      - name: Destruir el clúster (down o nocturno)
-        if: env.DOWN == 'true'
-        run: tofu destroy -input=false -auto-approve
-
       - name: Entrar a Azure
         if: github.event_name != 'pull_request'
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -82,6 +79,22 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Ver si el clúster es reciente (programado)
+        id: age
+        if: github.event_name == 'schedule'
+        run: |
+          # Si no se puede saber la edad, sigue y lo destruye: es lo más seguro para el costo.
+          created="$(az resource list --resource-type Microsoft.ContainerService/managedClusters \
+            --query "[?resourceGroup=='rg-gridforecast-aks-dev-wcus'].createdTime | [0]" -o tsv)"
+          if [[ -n "$created" ]] && (( $(date +%s) - $(date -d "$created" +%s) < 8 * 3600 )); then
+            echo "recent=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::El clúster es de $created, hace menos de 8 horas: no se destruye."
+          fi
+
+      - name: Destruir el clúster (down o nocturno)
+        if: env.DOWN == 'true' && steps.age.outputs.recent != 'true'
+        run: tofu destroy -input=false -auto-approve
 
       - name: Instalar Argo CD y cargar los secretos (up)
         if: inputs.action == 'up'
@@ -94,7 +107,7 @@ jobs:
 
       # No confía en el estado: si algo quedó vivo en Azure, el workflow falla y GitHub avisa.
       - name: Comprobar que no queda nada (down o nocturno)
-        if: env.DOWN == 'true'
+        if: env.DOWN == 'true' && steps.age.outputs.recent != 'true'
         run: |
           left="$(az group list --query "[?starts_with(name, 'rg-gridforecast-aks-')].name" -o tsv)"
           if [[ -n "$left" ]]; then
