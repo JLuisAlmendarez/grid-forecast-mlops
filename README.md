@@ -2,7 +2,7 @@
 
 Un feature store pequeño para pronosticar la demanda eléctrica de 5 regiones de EE. UU. con 24 horas de anticipación, con datos que llegan cada hora.
 
-**Estado:** funciona completo; faltan capturas en este README. El `feature-job` llena el feature store cada hora, el modelo se entrena con DVC y se registra en MLflow, y la API lo sirve desde un AKS con despliegue aprobado a mano, rollback automático y observabilidad. El clúster es efímero: se enciende para usarlo y se destruye, así que la API pública normalmente está apagada.
+**Estado:** funciona completo. El `feature-job` llena el feature store cada hora, el modelo se entrena con DVC y se registra en MLflow, y la API lo sirve desde un AKS con despliegue aprobado a mano, rollback automático y observabilidad. El clúster es efímero: se enciende para usarlo y se destruye, así que la API pública normalmente está apagada.
 
 ![Prueba de carga: la API pasa de 2 a 6 réplicas](docs/img/prueba-de-carga.gif)
 
@@ -87,18 +87,41 @@ El dashboard y las alertas son código (`k8s/apps/observability`). `k8s/validate
 
 ## Capturas
 
-<!-- Pendientes. Guarda cada imagen en docs/img con ese nombre y quita su renglón de comentario.
-![Predicción en /docs](docs/img/api-docs.png)
-![Dashboard de Grafana](docs/img/dashboard.png)
-![Un log en Loki con el enlace a su traza](docs/img/log-a-traza.png)
-![Traza de /predict en Tempo](docs/img/traza-predict.png)
-![Aplicaciones en Argo CD](docs/img/argocd.png)
-![Corrida y modelo champion en MLflow](docs/img/mlflow.png)
-![Aprobación de un despliegue en GitHub](docs/img/aprobacion.png)
-![Reporte de drift de Evidently](docs/img/drift.png)
--->
+Tomadas el 14 de diciembre de 2026, con el AKS encendido.
 
-*En preparación.*
+**El dashboard de Grafana**, con la alerta de drift de NYIS activa. El error real sigue vacío porque necesita predicciones de 24 horas antes.
+
+![Dashboard de Grafana con el estado, la antigüedad de las features y el drift por región](docs/img/dashboard.png)
+
+**El reporte de Evidently** de esa misma alerta:
+
+![Reporte de drift de NYIS: 5 de 9 columnas cambiaron](docs/img/drift.png)
+
+**Una predicción** en `/docs`, y las features que la API lee de Redis:
+
+![Predicción para NYIS en la documentación de la API](docs/img/api-docs.png)
+
+![Features de NYIS guardadas en Redis](docs/img/redis.png)
+
+**De un log a su traza:** el `trace_id` del log en Loki abre la misma petición en Tempo.
+
+![Un log en Loki junto a su traza en Tempo](docs/img/log-a-traza.png)
+
+![Traza de /predict: Redis y la inferencia, 4.35 ms en total](docs/img/traza-predict.png)
+
+**Argo CD**, con las 13 aplicaciones sincronizadas y sanas:
+
+![Aplicaciones en Argo CD](docs/img/argocd.png)
+
+**Un despliegue** que espera aprobación en GitHub:
+
+![Workflow detenido hasta que se apruebe el environment aks](docs/img/aprobacion.png)
+
+**MLflow en Azure ML:** el modelo registrado, con el commit y los datos que lo produjeron, y los candidatos que se compararon ([resultados](docs/adr/0003-modelo-y-baselines.md#comparación-de-modelos)).
+
+![Modelo demand-forecaster, versión 1](docs/img/mlflow.png)
+
+![Experimento demand-forecaster-search](docs/img/experimentos.png)
 
 ## Limitaciones
 
