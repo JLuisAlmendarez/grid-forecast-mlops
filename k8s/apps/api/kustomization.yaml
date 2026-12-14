@@ -9,4 +9,4 @@ resources:
 images:
   - name: api
     newName: ghcr.io/jluisalmendarez/grid-forecast-api
-    newTag: 5cb9b384e0bd1a197cf4c5d2a04406e2f8c608d6-v1
+    newTag: e9769d39e073d89db450d5a62e458b489e722430-v1
