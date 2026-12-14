@@ -3,7 +3,7 @@ kind: CronJob
 metadata:
   name: drift
 spec:
-  schedule: "20 1 * * *" # cada día, a las 19:20 de CDMX
+  schedule: "20 14 * * *" # cada día, a las 08:20 de CDMX
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 1800
