@@ -2,7 +2,7 @@
 
 Un feature store pequeño para pronosticar la demanda eléctrica de 5 regiones de EE. UU. con 24 horas de anticipación, con datos que llegan cada hora.
 
-**Estado:** completo. El `feature-job` llena el feature store cada hora, el modelo se entrena con DVC y se registra en MLflow, y la API lo sirve desde un AKS con despliegue aprobado a mano, rollback automático y observabilidad. El clúster es efímero: se enciende para usarlo y se destruye, así que la API pública normalmente está apagada.
+**Estado:** funciona completo; faltan capturas en este README. El `feature-job` llena el feature store cada hora, el modelo se entrena con DVC y se registra en MLflow, y la API lo sirve desde un AKS con despliegue aprobado a mano, rollback automático y observabilidad. El clúster es efímero: se enciende para usarlo y se destruye, así que la API pública normalmente está apagada.
 
 ![Prueba de carga: la API pasa de 2 a 6 réplicas](docs/img/prueba-de-carga.gif)
 
@@ -75,15 +75,28 @@ La API y los jobs mandan trazas a Tempo y escriben logs en JSON con su `trace_id
 | `DriftDelModelo` | El MAPE de 24 horas de una región pasa del doble que en el backtesting, con al menos 12 horas medidas |
 | `DriftDeFeatures` | Más de la mitad de las features de una región tienen drift (aviso) |
 
-La alerta de frescura con el CronJob pausado, y una traza de `/predict`:
+La alerta de frescura con el CronJob pausado:
 
 ![Alerta de frescura disparada en las 5 regiones](docs/img/alerta-frescura.png)
-
-![Traza de /predict con Redis y la inferencia](docs/img/traza-predict.png)
 
 El drift de las features lo mide Evidently cada día y en cada encendido: compara las últimas 24 horas servidas con las mismas semanas del año anterior. El umbral es una distancia de Wasserstein de 1.5 desviaciones estándar. En un año de datos buenos daría avisos falsos cerca del 6% de los días, y detecta 91% de los días con la demanda inflada 30%.
 
 El dashboard y las alertas son código (`k8s/apps/observability`). `k8s/validate.sh` prueba cada alerta con series inventadas.
+
+## Capturas
+
+<!-- Pendientes. Guarda cada imagen en docs/img con ese nombre y quita su renglón de comentario.
+![Predicción en /docs](docs/img/api-docs.png)
+![Dashboard de Grafana](docs/img/dashboard.png)
+![Un log en Loki con el enlace a su traza](docs/img/log-a-traza.png)
+![Traza de /predict en Tempo](docs/img/traza-predict.png)
+![Aplicaciones en Argo CD](docs/img/argocd.png)
+![Corrida y modelo champion en MLflow](docs/img/mlflow.png)
+![Aprobación de un despliegue en GitHub](docs/img/aprobacion.png)
+![Reporte de drift de Evidently](docs/img/drift.png)
+-->
+
+*En preparación.*
 
 ## Limitaciones
 
