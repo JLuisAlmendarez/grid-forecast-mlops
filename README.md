@@ -48,25 +48,7 @@ La prueba de carga corre dentro del clúster y entra directo a la API: mide el s
 
 ## Cómo funciona
 
-```mermaid
-flowchart LR
-  EIA["EIA<br/>demanda por hora"] --> JOB
-  OM["Open-Meteo<br/>pronóstico de temperatura"] --> JOB
-  JOB["feature-job<br/>cada hora"]
-  subgraph FS["Feature store"]
-    REDIS[("Redis<br/>lo más reciente")]
-    PARQUET[("Parquet<br/>la historia")]
-  end
-  JOB --> REDIS
-  JOB --> PARQUET
-  REDIS --> API["API<br/>/predict"]
-  PARQUET --> DRIFT["Job de drift<br/>Evidently"]
-  PARQUET --> TRAIN["Entrenamiento<br/>DVC"]
-  HIST["Historia desde 2021<br/>EIA y Open-Meteo"] --> TRAIN
-  TRAIN --> MLFLOW["MLflow<br/>modelo champion"]
-  MLFLOW -->|ONNX, dentro de la imagen| API
-  API --> GRAFANA["Prometheus y Grafana"]
-```
+![Arquitectura: el feature-job llena el feature store, la API lo lee para predecir y el entrenamiento publica el modelo en MLflow](docs/img/arquitectura.svg)
 
 Hay dos caminos que comparten el mismo código de features:
 
@@ -174,16 +156,14 @@ Si existen features que el job ya publicó, el entrenamiento las usa en lugar de
 
 DVC encadena las etapas y guarda la versión de los datos junto con el commit. Si algo cambia, solo repite lo que depende de ese cambio.
 
-```mermaid
-flowchart LR
-  A["download<br/>historia de EIA y Open-Meteo"] --> C["features<br/>dataset limpio"]
-  B["offline<br/>lo que publicó el job"] --> C
-  C --> D["train<br/>modelo final"]
-  C --> E["evaluate<br/>12 meses de backtesting"]
-  D --> F["export<br/>ONNX y validaciones"]
-  E --> F
-  F --> G["MLflow<br/>champion"]
-```
+| Etapa | Qué hace |
+| --- | --- |
+| `download` | Descarga la historia de demanda y de pronósticos de temperatura |
+| `offline` | Trae las features que el job publicó |
+| `features` | Limpia los datos y arma el dataset de entrenamiento |
+| `train` | Entrena el modelo final con toda la historia |
+| `evaluate` | Mide el error con 12 meses de backtesting |
+| `export` | Convierte el modelo a ONNX y lo rechaza si no cumple los mínimos |
 
 ### Cómo se evalúa
 

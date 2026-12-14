@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Arquitectura: de las fuentes de datos al feature store, el modelo y la API">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#57606a"/></marker></defs>
+<rect width="1160" height="540" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="490" y="40" width="230" height="220" rx="10" fill="#f0f7ff" stroke="#54aeff" stroke-dasharray="6 4"/>
+<text x="605" y="66" text-anchor="middle" font-size="17" font-weight="600" fill="#0550ae">Feature store</text>
+<rect x="30" y="70" width="190" height="64" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="125.0" y="97" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">EIA</text><text x="125.0" y="119" text-anchor="middle" font-size="15" fill="#4b535d">demanda por hora</text>
+<rect x="30" y="170" width="190" height="64" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="125.0" y="197" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">Open-Meteo</text><text x="125.0" y="219" text-anchor="middle" font-size="15" fill="#4b535d">temperatura</text>
+<rect x="275" y="120" width="165" height="64" rx="8" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.5"/>
+<text x="357.5" y="147" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">feature-job</text><text x="357.5" y="169" text-anchor="middle" font-size="15" fill="#4b535d">cada hora</text>
+<rect x="510" y="82" width="190" height="64" rx="8" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.5"/>
+<text x="605.0" y="109" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">Redis</text><text x="605.0" y="131" text-anchor="middle" font-size="15" fill="#4b535d">lo más reciente</text>
+<rect x="510" y="176" width="190" height="64" rx="8" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.5"/>
+<text x="605.0" y="203" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">Parquet</text><text x="605.0" y="225" text-anchor="middle" font-size="15" fill="#4b535d">la historia</text>
+<rect x="785" y="82" width="160" height="64" rx="8" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.5"/>
+<text x="865.0" y="109" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">API</text><text x="865.0" y="131" text-anchor="middle" font-size="15" fill="#4b535d">/predict</text>
+<rect x="990" y="82" width="145" height="64" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="1062.5" y="109" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">Grafana</text><text x="1062.5" y="131" text-anchor="middle" font-size="15" fill="#4b535d">métricas y alertas</text>
+<rect x="275" y="330" width="165" height="64" rx="8" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.5"/>
+<text x="357.5" y="357" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">Job de drift</text><text x="357.5" y="379" text-anchor="middle" font-size="15" fill="#4b535d">cada día</text>
+<rect x="510" y="330" width="190" height="64" rx="8" fill="#fff1e5" stroke="#fb8f44" stroke-width="1.5"/>
+<text x="605.0" y="357" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">Entrenamiento</text><text x="605.0" y="379" text-anchor="middle" font-size="15" fill="#4b535d">DVC</text>
+<rect x="785" y="330" width="160" height="64" rx="8" fill="#fff1e5" stroke="#fb8f44" stroke-width="1.5"/>
+<text x="865.0" y="357" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">MLflow</text><text x="865.0" y="379" text-anchor="middle" font-size="15" fill="#4b535d">modelo champion</text>
+<rect x="510" y="446" width="190" height="64" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="605.0" y="473" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2328">Historia</text><text x="605.0" y="495" text-anchor="middle" font-size="15" fill="#4b535d">EIA y Open-Meteo, 2021+</text>
+<path d="M220 102 H248 V142 H273" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M220 202 H248 V162 H273" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M440 142 H465 V114 H508" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M440 162 H465 V208 H508" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M700 114 H783" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M945 114 H988" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M550 240 V294 H357 V328" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M640 240 V328" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M605 446 V396" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M700 362 H783" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M865 330 V148" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<text x="877" y="235" font-size="15" text-anchor="start" fill="#4b535d">el modelo viaja dentro</text>
+<text x="877" y="255" font-size="15" text-anchor="start" fill="#4b535d">de la imagen de la API</text>
+</svg>
