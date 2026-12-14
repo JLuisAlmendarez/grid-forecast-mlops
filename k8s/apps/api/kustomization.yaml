@@ -4,6 +4,7 @@ namespace: apps
 resources:
   - api.yaml
   - network.yaml
+  - service-monitor.yaml
 # deploy.yml actualiza este tag: el commit y la versión del modelo que lleva la imagen.
 images:
   - name: api

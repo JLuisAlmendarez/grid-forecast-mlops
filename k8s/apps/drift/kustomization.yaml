@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apps
+resources:
+  - cronjob.yaml
+  - first-run.yaml
+# deploy.yml actualiza este tag: el commit y la versión del modelo cuya referencia lleva la imagen.
+images:
+  - name: drift
+    newName: ghcr.io/jluisalmendarez/grid-forecast-drift
+    newTag: pendiente

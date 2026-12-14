@@ -44,6 +44,10 @@ spec:
               value: abfs://offline
             - name: AZURE_STORAGE_ACCOUNT
               value: stgridforecastdevwcus
+            - name: API_URL # para medir su error, pide una predicción por región
+              value: http://api.apps.svc.cluster.local
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4318
             - name: AZURE_CLIENT_ID
               valueFrom:
                 configMapKeyRef:

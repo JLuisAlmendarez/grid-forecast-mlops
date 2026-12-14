@@ -1,0 +1,11 @@
+# Prueba de carga: make load-test. No la despliega Argo CD.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apps
+resources:
+  - job.yaml
+configMapGenerator:
+  - name: load-test
+    files: [predict.js]
+generatorOptions:
+  disableNameSuffixHash: true

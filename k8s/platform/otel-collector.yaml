@@ -12,6 +12,8 @@ spec:
     helm:
       valuesObject:
         mode: daemonset
+        service:
+          enabled: true            # aquí mandan sus trazas la API y los jobs
         image:
           repository: otel/opentelemetry-collector-k8s
         presets:

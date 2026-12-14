@@ -1,0 +1,68 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: drift
+spec:
+  schedule: "20 1 * * *" # cada día, a las 19:20 de CDMX
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app: drift
+            azure.workload.identity/use: "true"
+        spec:
+          serviceAccountName: feature-job # la misma identidad: escribe en offline
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: drift
+              image: drift
+              env:
+                - name: REDIS_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: redis
+                      key: REDIS_PASSWORD
+                - name: REDIS_URL
+                  value: redis://:$(REDIS_PASSWORD)@redis.apps.svc.cluster.local:6379/0
+                - name: OFFLINE_URI
+                  value: abfs://offline
+                - name: AZURE_STORAGE_ACCOUNT
+                  value: stgridforecastdevwcus
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4318
+                - name: AZURE_CLIENT_ID
+                  valueFrom:
+                    configMapKeyRef:
+                      name: feature-job-azure # lo crea infra/bootstrap-cluster.sh
+                      key: client_id
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 512Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir: {}

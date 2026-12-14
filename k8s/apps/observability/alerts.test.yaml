@@ -1,0 +1,81 @@
+# promtool test rules. validate.sh saca alerts.rules.yaml de alerts.yaml.
+rule_files: [alerts.rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: un CronJob pausado dispara la frescura, y el cambio de hora no
+    interval: 1m
+    input_series:
+      # ERCO se actualiza cada hora (de 2 h 5 min a 3 h 5 min); PJM deja de actualizarse.
+      - series: feature_age_seconds{region="ERCO", pod="a"}
+        values: "7500+60x59 7500+60x59 7500+60x59"
+      - series: feature_age_seconds{region="PJM", pod="a"}
+        values: "7500+60x180"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: FeaturesAtrasadas
+      - eval_time: 80m
+        alertname: FeaturesAtrasadas
+        exp_alerts:
+          - exp_labels: {severity: critical, region: PJM}
+            exp_annotations:
+              summary: "Las features de PJM tienen 3h 25m 0s"
+              description: "Revisa el CronJob feature-job. A las 4 horas sin escribir caducan y /predict responde 503."
+  - name: latencia
+    interval: 1m
+    input_series:
+      - series: http_request_duration_seconds_bucket{route="/predict/{region}", le="0.05"}
+        values: "0+60x20 1200+0x20"
+      - series: http_request_duration_seconds_bucket{route="/predict/{region}", le="0.1"}
+        values: "0+60x20 1260+60x20"
+      - series: http_request_duration_seconds_bucket{route="/predict/{region}", le="+Inf"}
+        values: "0+60x20 1260+60x20"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LatenciaAlta
+      - eval_time: 35m
+        alertname: LatenciaAlta
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "El p95 de /predict es 97.5ms; el límite es 50 ms"
+              description: "Revisa en el dashboard si el HPA llegó a su máximo, y una traza lenta en Tempo."
+  - name: drift
+    interval: 1m
+    input_series:
+      - series: model_backtest_mape_pct{region="ERCO"}
+        values: "3x5"
+      - series: model_backtest_mape_pct{region="CISO"}
+        values: "3x5"
+      - series: model_backtest_mape_pct{region="PJM"}
+        values: "3x5"
+      - series: prediction_mape_24h_pct{region="ERCO"} # más del doble
+        values: "7x5"
+      - series: prediction_hours_24h{region="ERCO"}
+        values: "24x5"
+      - series: prediction_mape_24h_pct{region="CISO"} # más del doble, pero con pocas horas
+        values: "7x5"
+      - series: prediction_hours_24h{region="CISO"}
+        values: "3x5"
+      - series: prediction_mape_24h_pct{region="PJM"} # normal
+        values: "5x5"
+      - series: prediction_hours_24h{region="PJM"}
+        values: "24x5"
+      - series: feature_drift_share{region="ERCO"}
+        values: "0.5x5"
+      - series: feature_drift_share{region="NYIS"}
+        values: "0.6x5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DriftDelModelo
+        exp_alerts:
+          - exp_labels: {severity: critical, region: ERCO}
+            exp_annotations:
+              summary: "El MAPE de 24 horas en ERCO es 7.0%, más del doble que en el backtesting"
+              description: "Compara con el drift de las features; si sigue, hay que reentrenar."
+      - eval_time: 3m
+        alertname: DriftDeFeatures
+        exp_alerts:
+          - exp_labels: {severity: warning, region: NYIS}
+            exp_annotations:
+              summary: "60% de las features de NYIS tienen drift"
+              description: "El reporte de Evidently está en el contenedor offline, en drift/."

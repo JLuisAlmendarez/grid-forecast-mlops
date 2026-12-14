@@ -44,9 +44,13 @@ spec:
               value: redis://:$(REDIS_PASSWORD)@redis.apps.svc.cluster.local:6379/0
             - name: REQUESTS_PER_MINUTE # por IP
               value: "60"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4318
           ports:
             - name: http
               containerPort: 8000
+            - name: metrics
+              containerPort: 9000
           # Sin Redis el pod deja de recibir tráfico, pero no se reinicia: reiniciarlo no lo arregla.
           readinessProbe:
             httpGet:
@@ -98,6 +102,9 @@ spec:
     - name: http
       port: 80
       targetPort: http
+    - name: metrics
+      port: 9000
+      targetPort: metrics
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler

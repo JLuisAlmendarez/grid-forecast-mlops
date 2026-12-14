@@ -29,7 +29,8 @@ spec:
         - name: api
           port: 80
 ---
-# Solo el Gateway llega a la API. El límite por IP depende de esto: la IP la escribe el Gateway.
+# Desde fuera solo se llega por el Gateway, que escribe la IP del cliente: de eso depende el límite por
+# IP. Desde dentro solo entran los pods de apps que la usan, y Prometheus a las métricas.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -44,5 +45,16 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: gateway
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [feature-job, load-test]
       ports:
         - port: 8000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 9000

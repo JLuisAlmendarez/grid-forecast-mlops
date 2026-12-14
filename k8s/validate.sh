@@ -3,8 +3,17 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
+# Las alertas se disparan cuando deben. Prometheus no lee un PrometheusRule: promtool usa su spec.
+rules="$(mktemp -d)"
+trap 'rm -rf "$rules"' EXIT
+sed -n '/^spec:/,$p' apps/observability/alerts.yaml | sed '1d; s/^  //' >"$rules/alerts.rules.yaml"
+cp apps/observability/alerts.test.yaml "$rules/"
+chmod -R a+rX "$rules"
+docker run --rm -v "$rules:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.16.0 \
+  test rules alerts.test.yaml
+
 {
-  for app in apps/*/; do
+  for app in apps/*/ load-test/; do
     kubectl kustomize "$app"
     echo "---"
   done

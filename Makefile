@@ -24,7 +24,7 @@ help: ## Muestra esta lista
 
 ##@ En tu máquina (gratis)
 
-.PHONY: redis job api stop test train test-infra
+.PHONY: redis job api drift stop test train test-infra
 redis: ## Inicia Redis en Docker
 	@docker start grid-redis >/dev/null 2>&1 || docker run -d --name grid-redis -p 6379:6379 redis:8-alpine >/dev/null
 	@echo "Redis listo en localhost:6379"
@@ -32,11 +32,14 @@ redis: ## Inicia Redis en Docker
 job: redis ## Calcula las features de las 5 regiones y las escribe en Redis
 	uv run --env-file .env feature-job
 
-models/champion.onnx:
-	MLFLOW_TRACKING_URI="$$(./infra/mlflow-uri.sh)" uv run python -m training.champion $@
+models/champion.onnx models/reference.parquet &:
+	MLFLOW_TRACKING_URI="$$(./infra/mlflow-uri.sh)" uv run python -m training.champion models
 
 api: redis models/champion.onnx ## Corre la API en http://localhost:8000/docs (antes: make job)
 	MODEL_PATH=models/champion.onnx uv run --env-file .env api
+
+drift: redis models/reference.parquet ## Mide el drift de las features; el reporte queda en OFFLINE_URI
+	REFERENCE_PATH=models/reference.parquet uv run --env-file .env drift-job
 
 stop: ## Detiene Redis
 	@docker stop grid-redis >/dev/null 2>&1 && echo "Redis detenido" || echo "Redis no estaba corriendo"
@@ -59,7 +62,7 @@ test-infra: ## Prueba la infraestructura (Azure simulado), tflint y los manifies
 
 ##@ En Azure (el clúster cobra unos 0.26 USD por hora)
 
-.PHONY: up down status features predict kube grafana argocd
+.PHONY: up down status features predict alerts load-test kube grafana argocd
 up: ## Enciende el AKS con todo instalado (unos 10 minutos)
 	@$(call run_workflow,up)
 	@$(MAKE) --no-print-directory status
@@ -83,6 +86,18 @@ features: kube ## Muestra las features de una región en el AKS (REGION=ERCO)
 
 predict: ## Pide una predicción a la API pública del AKS (REGION=ERCO)
 	@curl -sk --fail-with-body https://gridforecast-dev.westcentralus.cloudapp.azure.com/predict/$(REGION); echo
+
+alerts: kube ## Muestra las alertas activas de la aplicación
+	@kubectl get --raw /api/v1/namespaces/monitoring/services/http:kube-prometheus-stack-prometheus:9090/proxy/api/v1/alerts \
+	  | jq -r '[.data.alerts[] | select(.annotations.summary and (.labels.alertname | test("^(Features|Latencia|Drift)")))] | if . == [] then "Sin alertas" else .[] | "\(.state)\t\(.labels.alertname)\t\(.annotations.summary)" end'
+
+load-test: kube ## Prueba de carga con k6 (6 minutos); muestra cómo escala el HPA
+	@kubectl -n apps delete job load-test --ignore-not-found
+	@kubectl apply -k k8s/load-test
+	@kubectl -n apps wait --for=condition=ready pod -l app=load-test --timeout=90s >/dev/null
+	@kubectl -n apps get hpa api --watch & watcher=$$!; trap 'kill $$watcher 2>/dev/null' EXIT; \
+	  kubectl -n apps logs -f job/load-test | grep -vE '^(running|predict) '; \
+	  kubectl -n apps wait --for=condition=complete job/load-test --timeout=15s
 
 kube: ## Baja las credenciales del AKS
 	@mkdir -p "$(dir $(KUBECONFIG))"

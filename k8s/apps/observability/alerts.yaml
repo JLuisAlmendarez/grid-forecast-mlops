@@ -1,0 +1,53 @@
+# Se prueban con alerts.test.yaml (k8s/validate.sh). Todas las réplicas de la API publican los mismos
+# valores de Redis, por eso el max.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: grid-forecast
+  labels:
+    release: kube-prometheus-stack # sin esta etiqueta Prometheus las ignora
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  groups:
+    - name: grid-forecast
+      rules:
+        # La EIA publica con 1 a 2 horas de retraso. Los 15 minutos cubren el cambio de hora, cuando la
+        # antigüedad pasa de 3 horas mientras corre el job.
+        - alert: FeaturesAtrasadas
+          expr: max by (region) (feature_age_seconds) > 3 * 3600
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Las features de {{ $labels.region }} tienen {{ $value | humanizeDuration }}"
+            description: "Revisa el CronJob feature-job. A las 4 horas sin escribir caducan y /predict responde 503."
+        - alert: LatenciaAlta
+          expr: |
+            histogram_quantile(0.95, sum by (le) (
+              rate(http_request_duration_seconds_bucket{route="/predict/{region}"}[5m])
+            )) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "El p95 de /predict es {{ $value | humanizeDuration }}; el límite es 50 ms"
+            description: "Revisa en el dashboard si el HPA llegó a su máximo, y una traza lenta en Tempo."
+        # Con menos de 12 horas medidas, un mal rato parecería drift.
+        - alert: DriftDelModelo
+          expr: |
+            max by (region) (prediction_mape_24h_pct) > 2 * max by (region) (model_backtest_mape_pct)
+            and max by (region) (prediction_hours_24h) >= 12
+          labels:
+            severity: critical
+          annotations:
+            summary: "El MAPE de 24 horas en {{ $labels.region }} es {{ $value | printf \"%.1f\" }}%, más del doble que en el backtesting"
+            description: "Compara con el drift de las features; si sigue, hay que reentrenar."
+        # Es un aviso: el modelo puede seguir acertando aunque cambien las entradas.
+        - alert: DriftDeFeatures
+          expr: max by (region) (feature_drift_share) > 0.5
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value | humanizePercentage }} de las features de {{ $labels.region }} tienen drift"
+            description: "El reporte de Evidently está en el contenedor offline, en drift/."

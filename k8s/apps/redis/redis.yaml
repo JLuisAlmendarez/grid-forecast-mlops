@@ -146,7 +146,7 @@ spec:
             matchExpressions:
               - key: app
                 operator: In
-                values: [feature-job, api]
+                values: [feature-job, api, drift]
       ports:
         - port: 6379
     - from:

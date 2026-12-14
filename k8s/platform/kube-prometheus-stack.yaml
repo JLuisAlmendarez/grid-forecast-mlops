@@ -11,8 +11,9 @@ spec:
     targetRevision: "92.21.1"
     helm:
       valuesObject:
+        # Las alertas se ven en Grafana. No hay avisos por correo ni chat: el clúster es efímero.
         alertmanager:
-          enabled: false
+          enabled: true
         # AKS administra el control plane y no expone estas métricas.
         kubeControllerManager:
           enabled: false
@@ -40,19 +41,31 @@ spec:
               cookie_secure: true
           serviceMonitor:
             path: /grafana/metrics
-          sidecar:
-            datasources:
-              alertmanager:
-                enabled: false
           additionalDataSources:
             - name: Loki
               type: loki
+              uid: loki
               url: http://loki.monitoring.svc.cluster.local:3100
               access: proxy
+              jsonData:
+                derivedFields: # el trace_id de cada log abre su traza
+                  - name: trace_id
+                    matcherRegex: '"trace_id": "(\w+)"'
+                    datasourceUid: tempo
+                    url: $${__value.raw} # doble $: Grafana trata $ como variable de entorno
+                    urlDisplayLabel: Ver la traza
             - name: Tempo
               type: tempo
+              uid: tempo
               url: http://tempo.monitoring.svc.cluster.local:3200
               access: proxy
+              jsonData:
+                tracesToLogsV2: # y de la traza se regresa a sus logs
+                  datasourceUid: loki
+                  customQuery: true
+                  query: '{k8s_namespace_name="apps"} |= "$${__span.traceId}"'
+                  spanStartTimeShift: -5m
+                  spanEndTimeShift: 5m
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
