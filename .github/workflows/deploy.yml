@@ -66,8 +66,13 @@ jobs:
           sed -i "s/^    newTag: .*/    newTag: $TAG/" "k8s/apps/$APP/kustomization.yaml"
           git diff --quiet && { echo "Ya estaba en $TAG"; exit 0; }
           git commit -am "deploy: $APP ${TAG:0:7}${TAG:40}"
-          # Otro despliegue pudo subir su commit mientras tanto.
-          git push || { git pull --rebase && git push; }
+          # Otros despliegues pueden subir su commit mientras tanto: son hasta tres a la vez.
+          for try in 1 2 3 4 5; do
+            git push && break
+            [[ "$try" == 5 ]] && exit 1
+            sleep $((RANDOM % 5 + 1))
+            git pull --rebase
+          done
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   # Aparte de release: con un environment, el token de GitHub no es el que Azure acepta.
