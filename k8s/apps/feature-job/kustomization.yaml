@@ -9,4 +9,4 @@ resources:
 images:
   - name: feature-job
     newName: ghcr.io/jluisalmendarez/grid-forecast-feature-job
-    newTag: e9769d39e073d89db450d5a62e458b489e722430
+    newTag: 21c677039794ae9aebdf8201376ff1fa9125d95a
