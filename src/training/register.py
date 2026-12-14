@@ -22,11 +22,13 @@ from matplotlib import pyplot as plt
 from mlflow import MlflowClient
 from mlflow.entities import Metric, Param, RunTag
 from mlflow.exceptions import MlflowException
+from mlflow.store.artifact.artifact_repository_registry import get_artifact_repository
 from sklearn.inspection import permutation_importance
 
 from features.compute import FEATURE_COLUMNS, FEATURE_VERSION
 from features.matrix import MODEL_COLUMNS, SCALE, model_matrix
 from features.regions import REGIONS
+from monitoring.drift import build_reference, compare
 from training.dataset import TARGET
 from training.evaluate import windows
 from training.model import load_params
@@ -35,6 +37,8 @@ EXPERIMENT = "demand-forecaster"
 MODEL = "demand-forecaster"
 # Azure ML no acepta los alias de MLflow: el champion es una etiqueta del modelo con su versión.
 CHAMPION = "champion"
+# Contra esto compara el job de drift las features que se sirven.
+REFERENCE_ARTIFACT = "monitoring/reference.parquet"
 
 log = logging.getLogger(__name__)
 
@@ -134,6 +138,10 @@ def register(client: MlflowClient, commit: str) -> tuple[str, bool]:
     current = champion(client)
     if current and current.tags.get("model_md5") == hashes["models/model.onnx"]:
         log.info("el modelo no cambió: sigue la versión %s", current.version)
+        if not has_reference(client, current.run_id):
+            # Versiones registradas antes de que existiera el monitoreo.
+            with tempfile.TemporaryDirectory() as folder:
+                log_reference(client, current.run_id, Path(folder))
         return str(current.version), False
 
     params = load_params()
@@ -170,6 +178,9 @@ def register(client: MlflowClient, commit: str) -> tuple[str, bool]:
             mlflow.log_artifact(file, "pipeline")
         for file in ("models/model.joblib", "models/model.onnx"):
             mlflow.log_artifact(file, "model")
+        reference = log_reference(client, run_id, plots)
+        if current:
+            log_training_drift(client, run_id, reference, current.run_id, plots)
 
     if current is None:
         _ensure_model(client)
@@ -180,6 +191,42 @@ def register(client: MlflowClient, commit: str) -> tuple[str, bool]:
     client.set_registered_model_tag(MODEL, CHAMPION, version.version)
     log.info("registrada la versión %s", version.version)
     return str(version.version), True
+
+
+def _artifacts(client: MlflowClient, run_id: str) -> Any:
+    """Sin pasar por ``client.list_artifacts``, que consulta una API que Azure ML no tiene."""
+    return get_artifact_repository(client.get_run(run_id).info.artifact_uri or "")
+
+
+def has_reference(client: MlflowClient, run_id: str) -> bool:
+    files = _artifacts(client, run_id).list_artifacts("monitoring")
+    return any(file.path == REFERENCE_ARTIFACT for file in files)
+
+
+def log_reference(client: MlflowClient, run_id: str, folder: Path) -> pd.DataFrame:
+    reference = build_reference(
+        pd.read_parquet("data/training.parquet"), joblib.load("models/model.joblib")
+    )
+    file = folder / Path(REFERENCE_ARTIFACT).name
+    reference.to_parquet(file, index=False)
+    client.log_artifact(run_id, str(file), "monitoring")
+    return reference
+
+
+def log_training_drift(
+    client: MlflowClient, run_id: str, reference: pd.DataFrame, previous_run: str, folder: Path
+) -> None:
+    """Compara los datos con los que se entrenó contra los del champion anterior."""
+    if not has_reference(client, previous_run):
+        return
+    target = folder / "previous"
+    target.mkdir()
+    previous = _artifacts(client, previous_run).download_artifacts(REFERENCE_ARTIFACT, str(target))
+    result = compare(reference, pd.read_parquet(previous))
+    file = folder / "training_drift.html"
+    file.write_text(result.html)
+    client.log_artifact(run_id, str(file), "monitoring")
+    log.info("columnas con drift contra el champion anterior: %.0f%%", result.share * 100)
 
 
 def _ensure_model(client: MlflowClient) -> None:

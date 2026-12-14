@@ -9,6 +9,9 @@ dependencies = [
     "holidays>=0.60",
     "httpx>=0.28",
     "numpy>=2.1",
+    "opentelemetry-exporter-otlp-proto-http>=1.30",
+    "opentelemetry-instrumentation-redis>=0.51b0",
+    "opentelemetry-sdk>=1.30",
     "pandas>=3",
     "pandera[pandas]>=0.27",
     "pyarrow>=18",
@@ -19,10 +22,19 @@ dependencies = [
 # Solo para escribir el almacén offline en Azure (abfs://) con Workload Identity.
 azure = ["adlfs>=2024.12", "azure-identity>=1.19"]
 
-api = ["fastapi>=0.130", "onnxruntime>=1.20", "uvicorn>=0.40"]
+api = [
+    "fastapi>=0.130",
+    "onnxruntime>=1.20",
+    "opentelemetry-instrumentation-fastapi>=0.51b0",
+    "prometheus-client>=0.21",
+    "uvicorn>=0.40",
+]
+# Reportes de drift (src/monitoring).
+monitoring = ["evidently>=0.7"]
 
 [project.scripts]
 api = "api.__main__:main"
+drift-job = "monitoring.__main__:main"
 feature-job = "feature_job.__main__:main"
 download-history = "sources.history:main"
 
@@ -48,7 +60,7 @@ dev = [
 ]
 # Solo para registrar el modelo en MLflow (model.yml).
 registry = [
-    "grid-forecast-mlops[azure]", # leer el Parquet del feature-job
+    "grid-forecast-mlops[azure,monitoring]", # leer el Parquet del feature-job
     "azure-identity>=1.27.1",
     "azureml-mlflow>=1.62.0.post7",
     "matplotlib>=3.10",
@@ -63,7 +75,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/features", "src/sources", "src/feature_job", "src/training", "src/api"]
+packages = ["src/features", "src/sources", "src/feature_job", "src/training", "src/api", "src/telemetry", "src/monitoring"]
 
 [tool.ruff]
 line-length = 100
@@ -87,7 +99,7 @@ markers = ["integration: necesita Docker (Redis real con testcontainers)"]
 addopts = "--strict-markers"
 
 [tool.coverage.run]
-source = ["api", "features", "sources", "feature_job", "training"]
+source = ["api", "features", "sources", "feature_job", "monitoring", "telemetry", "training"]
 
 [tool.coverage.report]
 show_missing = true

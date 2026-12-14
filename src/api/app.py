@@ -8,8 +8,11 @@ from typing import Annotated, Literal
 import redis
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from prometheus_client import CollectorRegistry
 from pydantic import AwareDatetime, BaseModel
 
+from api.metrics import RequestMetrics, StoreCollector, lookup_counter
 from api.model import Model
 from api.store import RATE_WINDOW_SECONDS, FeaturesUnavailableError, RegionFeatures, Store
 from features.compute import FEATURE_VERSION
@@ -53,8 +56,13 @@ def client_ip(request: Request) -> str:
     return last or (request.client.host if request.client else "desconocida")
 
 
-def create_app(model: Model, store: Store, requests_per_minute: int) -> FastAPI:
-    """Con ``requests_per_minute=0`` no hay límite (para la prueba de carga)."""
+def create_app(
+    model: Model, store: Store, requests_per_minute: int, registry: CollectorRegistry | None = None
+) -> FastAPI:
+    """Con ``requests_per_minute=0`` no hay límite. Las métricas quedan en ``registry``."""
+    registry = registry or CollectorRegistry()
+    registry.register(StoreCollector(store, model.backtest_mape))
+    lookups = lookup_counter(registry)
     app = FastAPI(
         title="Grid Forecast",
         version="1",
@@ -74,8 +82,11 @@ def create_app(model: Model, store: Store, requests_per_minute: int) -> FastAPI:
         if region not in REGIONS:
             raise HTTPException(404, f"región desconocida; usa una de {', '.join(REGIONS)}")
         try:
-            return store.features(region)
+            found = store.features(region)
+            lookups.labels(region, "hit").inc()
+            return found
         except FeaturesUnavailableError as error:
+            lookups.labels(region, "miss").inc()
             raise HTTPException(503, f"{region}: {error}") from error
 
     def redis_down(_request: Request, error: Exception) -> Response:
@@ -135,4 +146,9 @@ def create_app(model: Model, store: Store, requests_per_minute: int) -> FastAPI:
         )
 
     app.include_router(limited)
+    app.add_middleware(RequestMetrics, registry=registry)
+    # Va por fuera de RequestMetrics, así que sus logs ya llevan el trace_id.
+    FastAPIInstrumentor.instrument_app(
+        app, excluded_urls="/health", exclude_spans=["send", "receive"]
+    )
     return app

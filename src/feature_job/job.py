@@ -6,9 +6,11 @@ levantar un clúster vacío: no depende de lo que haya en Redis.
 
 import logging
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 import pandas as pd
+from opentelemetry import trace
 
 from feature_job.stores import OfflineStore, OnlineStore
 from features.compute import FEATURE_VERSION, PUBLICATION_LAG, compute_features, required_hours
@@ -19,6 +21,7 @@ from features.schema import problems as schema_problems
 from sources.http import SourceError
 
 log = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 HISTORY = pd.Timedelta(days=8)
 # Antigüedad máxima de la última hora de demanda. Más vieja que esto, no se publica.
@@ -41,6 +44,13 @@ class RejectedError(Exception):
         self.bad_records = bad_records
 
 
+@dataclass
+class RunResult:
+    written: list[str] = field(default_factory=list[str])
+    # La demanda descargada, para calcular el error de las predicciones de ayer.
+    demand: dict[str, pd.Series] = field(default_factory=dict[str, pd.Series])
+
+
 def run(
     now: pd.Timestamp,
     regions: Iterable[Region],
@@ -48,19 +58,22 @@ def run(
     weather_source: WeatherSource,
     online: OnlineStore,
     offline: OfflineStore,
-) -> list[str]:
-    """Publica las features de cada región y devuelve las que se escribieron.
+) -> RunResult:
+    """Publica las features de cada región.
 
     Una región con datos malos o sin respuesta no se escribe y no detiene a las demás: sus features
     anteriores caducan por TTL.
     """
     issue = now.floor("h")
     frames: list[pd.DataFrame] = []
-    written: list[str] = []
+    result = RunResult()
     for region in regions:
         online.count_bad_records(region.code, 0)
         try:
-            frame = _build(issue, region, demand_source, weather_source)
+            with tracer.start_as_current_span("región", attributes={"region": region.code}):
+                demand = demand_source.fetch(region.code, issue - HISTORY, issue)
+                result.demand[region.code] = demand
+                frame = _build(issue, region, demand, weather_source)
         except RejectedError as error:
             online.count_bad_records(region.code, error.bad_records)
             log.error("región rechazada", extra={"region": region.code, "reason": str(error)})
@@ -71,24 +84,23 @@ def run(
         row = cast("dict[str, Any]", frame.iloc[0].to_dict())
         online.write_region(row, computed_at=now)
         frames.append(frame)
-        written.append(region.code)
+        result.written.append(region.code)
         log.info(
             "features escritas",
             extra={"region": region.code, "data_hour": row["data_hour"].isoformat()},
         )
 
     if frames:
-        online.write_meta(now, len(written))
+        online.write_meta(now, len(result.written))
         offline.write(
             pd.concat(frames).assign(computed_at=now, feature_version=FEATURE_VERSION), issue
         )
-    return written
+    return result
 
 
 def _build(
-    issue: pd.Timestamp, region: Region, demand_source: DemandSource, weather_source: WeatherSource
+    issue: pd.Timestamp, region: Region, demand: pd.Series, weather_source: WeatherSource
 ) -> pd.DataFrame:
-    demand = demand_source.fetch(region.code, issue - HISTORY, issue)
     published = demand.loc[: issue - PUBLICATION_LAG].dropna()
     if published.empty:
         raise RejectedError("la EIA no devolvió demanda", 1)

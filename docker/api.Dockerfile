@@ -1,4 +1,4 @@
-# Antes hay que bajar el modelo: uv run python -m training.champion models/champion.onnx
+# Antes hay que bajar el modelo: uv run python -m training.champion models
 FROM python:3.13-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
@@ -15,5 +15,5 @@ COPY --from=build /app/.venv /app/.venv
 COPY models/champion.onnx /app/model.onnx
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 MODEL_PATH=/app/model.onnx
 USER 65532:65532
-EXPOSE 8000
+EXPOSE 8000 9000
 ENTRYPOINT ["api"]

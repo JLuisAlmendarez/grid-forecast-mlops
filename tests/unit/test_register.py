@@ -29,7 +29,7 @@ class Client:
         return SimpleNamespace(tags=self.tags)
 
     def get_model_version(self, name, version):
-        return SimpleNamespace(version=version, tags={"model_md5": "modelo"})
+        return SimpleNamespace(version=version, run_id="r1", tags={"model_md5": "modelo"})
 
 
 def failure(code):
@@ -48,7 +48,20 @@ def test_hashes_come_from_every_stage():
 def test_unchanged_model_is_not_registered_again(tmp_path, monkeypatch):
     (tmp_path / "dvc.lock").write_text(LOCK)
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("training.register.has_reference", lambda *_: True)
     assert register(Client({"champion": "7"}), "abc") == ("7", False)
+
+
+def test_old_champion_without_reference_gets_one(tmp_path, monkeypatch):
+    (tmp_path / "dvc.lock").write_text(LOCK)
+    monkeypatch.chdir(tmp_path)
+    saved = []
+    monkeypatch.setattr(
+        "training.register.log_reference", lambda _client, run, _folder: saved.append(run)
+    )
+    monkeypatch.setattr("training.register.has_reference", lambda *_: False)
+    assert register(Client({"champion": "7"}), "abc") == ("7", False)
+    assert saved == ["r1"]
 
 
 def test_first_registration_has_no_champion():

@@ -53,7 +53,7 @@ def execute(client, tmp_path, demand, now=NOW):
 
 
 def test_writes_redis_and_parquet(client, tmp_path):
-    assert execute(client, tmp_path, Demand()) == ["ERCO", "PJM"]
+    assert execute(client, tmp_path, Demand()).written == ["ERCO", "PJM"]
 
     stored = client.hgetall("features:region:ERCO")
     assert set(FEATURE_COLUMNS) <= set(stored)
@@ -79,7 +79,7 @@ def test_bad_region_is_counted_and_does_not_block_the_rest(client, tmp_path):
         series.iloc[-5] = -1
         return series
 
-    assert execute(client, tmp_path, Demand({"ERCO": negative})) == ["PJM"]
+    assert execute(client, tmp_path, Demand({"ERCO": negative})).written == ["PJM"]
     assert not client.exists("features:region:ERCO")
     assert client.hgetall(BAD_RECORDS_KEY) == {"ERCO": "1", "PJM": "0"}
 
@@ -90,7 +90,7 @@ def test_source_failure_keeps_the_previous_features(client, tmp_path):
 
     execute(client, tmp_path, Demand())
     before = client.hgetall("features:region:ERCO")
-    assert execute(client, tmp_path, Demand({"ERCO": down})) == ["PJM"]
+    assert execute(client, tmp_path, Demand({"ERCO": down})).written == ["PJM"]
     assert client.hgetall("features:region:ERCO") == before
 
 
@@ -100,4 +100,4 @@ def test_late_data_is_used_only_up_to_the_limit(client, tmp_path, hours_late, wr
         return series[: NOW.floor("h") - pd.Timedelta(hours=2 + hours_late)]
 
     result = execute(client, tmp_path, Demand({"ERCO": late}))
-    assert ("ERCO" in result) is written
+    assert ("ERCO" in result.written) is written

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Espera a que Argo CD aplique un commit y prueba la aplicación. Falla si algo no queda bien.
-# Uso: infra/verify-deploy.sh <feature-job|api> <commit> <tag>
+# Uso: infra/verify-deploy.sh <feature-job|api|drift> <commit> <tag>
 # Sin commit (el tag ya era ese) solo prueba. Requiere kubectl conectado al AKS y el historial de Git.
 set -euo pipefail
 

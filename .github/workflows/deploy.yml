@@ -22,7 +22,7 @@ on:
       app:
         description: "Aplicación"
         type: choice
-        options: [feature-job, api]
+        options: [feature-job, api, drift]
         required: true
       tag:
         description: "Tag de la imagen"
@@ -54,8 +54,8 @@ jobs:
           ref: main
       - name: La imagen existe
         run: |
-          [[ "$APP" =~ ^(feature-job|api)$ ]] || { echo "::error::Aplicación desconocida: $APP"; exit 1; }
-          [[ "$TAG" =~ ^[0-9a-f]{40}(-v[0-9]+)?$ ]] || { echo "::error::El tag debe ser el SHA completo de un commit, y en la API también la versión del modelo (SHA-v1)"; exit 1; }
+          [[ "$APP" =~ ^(feature-job|api|drift)$ ]] || { echo "::error::Aplicación desconocida: $APP"; exit 1; }
+          [[ "$TAG" =~ ^[0-9a-f]{40}(-v[0-9]+)?$ ]] || { echo "::error::El tag debe ser el SHA completo de un commit, y en la API y el drift también la versión del modelo (SHA-v1)"; exit 1; }
           echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker manifest inspect "ghcr.io/jluisalmendarez/grid-forecast-$APP:$TAG" >/dev/null
       - name: Actualizar el tag

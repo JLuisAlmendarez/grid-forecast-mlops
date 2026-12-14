@@ -7,10 +7,29 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
-import pandas as pd
+from opentelemetry import trace
 
 from features.compute import FEATURE_VERSION
-from features.matrix import MODEL_COLUMNS, SCALE, model_matrix
+from features.matrix import MODEL_COLUMNS, SCALE
+
+tracer = trace.get_tracer(__name__)
+
+
+def model_row(region: str, features: dict[str, float]) -> np.ndarray:
+    """Una fila igual a la de ``features.matrix.model_matrix``, sin pandas.
+
+    Con una tabla de una sola fila, pandas usaba más de la mitad del tiempo de cada request. Una
+    prueba de contrato exige que las dos den lo mismo.
+    """
+
+    def value(column: str) -> float:
+        if column.startswith("region_"):
+            return float(column == f"region_{region}")
+        if column.endswith("_ratio"):
+            return features[column.removesuffix("_ratio")] / features[SCALE]
+        return features[column]
+
+    return np.array([[value(column) for column in MODEL_COLUMNS]], dtype=np.float32)
 
 
 class IncompatibleModelError(RuntimeError):
@@ -40,8 +59,12 @@ class Model:
         if tuple(json.loads(metadata.get("columns", "[]"))) != MODEL_COLUMNS:
             raise IncompatibleModelError("las columnas del modelo no son las de la API")
 
+        # El error esperado por región; la alerta de drift lo compara con el real.
+        self.backtest_mape: dict[str, float] = json.loads(metadata.get("backtest_mape", "{}"))
+
     def predict(self, region: str, features: dict[str, float]) -> float:
         """Demanda en MWh. El modelo predice la razón contra el nivel reciente de la región."""
-        row = pd.DataFrame([{**features, "region": region}])
-        ratio = np.asarray(self._session.run(None, {self._input: model_matrix(row)})[0]).item()
+        row = model_row(region, features)
+        with tracer.start_as_current_span("inferencia", attributes={"region": region}):
+            ratio = np.asarray(self._session.run(None, {self._input: row})[0]).item()
         return float(ratio * features[SCALE])

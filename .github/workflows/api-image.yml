@@ -1,6 +1,7 @@
 name: api-image
 
-# Construye la imagen de la API con el modelo champion adentro y la manda a desplegar.
+# Construye las dos imágenes que dependen del modelo champion y las manda a desplegar: la API, con el
+# modelo adentro, y el job de drift, con los datos de referencia de ese modelo.
 # La llaman app.yml, cuando cambia el código, y model.yml, cuando hay un champion nuevo.
 
 on:
@@ -39,7 +40,7 @@ jobs:
         run: |
           MLFLOW_TRACKING_URI="$(./infra/mlflow-uri.sh)"
           export MLFLOW_TRACKING_URI
-          uv run python -m training.champion models/champion.onnx
+          uv run python -m training.champion models
       # El mismo código con otro modelo es otra imagen.
       - name: Tag
         id: tag
@@ -53,6 +54,13 @@ jobs:
           tag: ${{ steps.tag.outputs.tag }}
           check: "import os, pathlib, api.app, api.model; print(api.model.Model(pathlib.Path(os.environ['MODEL_PATH'])).version)"
           token: ${{ github.token }}
+      - uses: ./.github/actions/publish-image
+        with:
+          name: drift
+          dockerfile: docker/drift.Dockerfile
+          tag: ${{ steps.tag.outputs.tag }}
+          check: "import os, pandas, monitoring.drift; print(len(pandas.read_parquet(os.environ['REFERENCE_PATH'])))"
+          token: ${{ github.token }}
 
   deploy:
     needs: build
@@ -61,7 +69,11 @@ jobs:
       id-token: write
       contents: write # guardar el tag nuevo en el repo
       packages: read
+    strategy:
+      matrix:
+        app: [api, drift]
+      fail-fast: false
     uses: ./.github/workflows/deploy.yml
     with:
-      app: api
+      app: ${{ matrix.app }}
       tag: ${{ needs.build.outputs.tag }}

@@ -36,10 +36,11 @@ jobs:
       - run: uv run pyright
       - name: Pruebas unitarias y de integración
         run: uv run pytest --cov
-      - name: Cobertura mínima de features y de la API
+      - name: Cobertura mínima de features, de la API y del drift
         run: |
           uv run coverage report --include="src/features/*" --fail-under=80
           uv run coverage report --include="src/api/*" --fail-under=80
+          uv run coverage report --include="src/monitoring/*" --fail-under=80
 
   image:
     needs: test

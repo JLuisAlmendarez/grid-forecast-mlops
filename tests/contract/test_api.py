@@ -1,19 +1,24 @@
 """Lo que la API promete a quien la usa. El Redis es falso; el real se prueba en integration."""
 
 import json
+import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import redis
 from fastapi.testclient import TestClient
+from prometheus_client import CollectorRegistry
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from api.app import create_app
-from api.model import IncompatibleModelError, Model
+from api.model import IncompatibleModelError, Model, model_row
 from api.store import Store
 from features.compute import FEATURE_COLUMNS, FEATURE_VERSION
-from features.matrix import MODEL_COLUMNS
+from features.matrix import MODEL_COLUMNS, model_matrix
+from features.regions import REGIONS
 from training.champion import stamp
 from training.export import convert
 
@@ -45,7 +50,7 @@ class FakeRedis:
         self.ping()
         return {k.encode(): v.encode() for k, v in self.hashes.get(key, {}).items()}
 
-    def pipeline(self):
+    def pipeline(self, transaction=True):
         return FakePipeline(self)
 
 
@@ -61,6 +66,9 @@ class FakePipeline:
 
     def hset(self, key, mapping):
         self.server.hashes[key] = mapping
+
+    def hgetall(self, key):
+        self.results.append(self.server.hgetall(key))
 
     def incr(self, key):
         self.server.counts[key] = self.server.counts.get(key, 0) + 1
@@ -84,7 +92,7 @@ def onnx() -> bytes:
 @pytest.fixture
 def model(onnx, tmp_path) -> Model:
     path = tmp_path / "model.onnx"
-    path.write_bytes(stamp(onnx, "v3"))
+    path.write_bytes(stamp(onnx, "v3", {"ERCO": 3.07}))
     return Model(path)
 
 
@@ -186,9 +194,17 @@ def test_limit_can_be_turned_off(model, server):
 )
 def test_incompatible_model_does_not_load(onnx, tmp_path, before, after, reason):
     path = tmp_path / "model.onnx"
-    path.write_bytes(stamp(onnx, "v3").replace(before, after))
+    path.write_bytes(stamp(onnx, "v3", {"ERCO": 3.07}).replace(before, after))
     with pytest.raises(IncompatibleModelError, match=reason):
         Model(path)
+
+
+@pytest.mark.parametrize("region", REGIONS)
+def test_row_is_the_same_as_in_training(region):
+    values = np.random.default_rng(1).uniform(1, 1000, len(FEATURE_COLUMNS))
+    features = dict(zip(FEATURE_COLUMNS, map(float, values), strict=True))
+    expected = model_matrix(pd.DataFrame([{**features, "region": region}]))
+    np.testing.assert_array_equal(model_row(region, features), expected)
 
 
 def test_model_without_version_does_not_load(onnx, tmp_path):
@@ -196,6 +212,55 @@ def test_model_without_version_does_not_load(onnx, tmp_path):
     path.write_bytes(onnx)
     with pytest.raises(IncompatibleModelError, match="model_version"):
         Model(path)
+
+
+@pytest.fixture
+def registry() -> CollectorRegistry:
+    return CollectorRegistry()
+
+
+@pytest.fixture
+def measured(model, server, registry) -> TestClient:
+    return TestClient(create_app(model, Store(server), requests_per_minute=0, registry=registry))
+
+
+def test_requests_are_measured_by_route(measured, registry, caplog):
+    with caplog.at_level(logging.INFO, logger="api.request"):
+        for path in ("/predict/ERCO", "/predict/TEXAS", "/predict/PJM", "/health", "/nada"):
+            measured.get(path)
+
+    def count(route, status):
+        labels = {"route": route, "status": status}
+        return registry.get_sample_value("http_request_duration_seconds_count", labels)
+
+    assert count("/predict/{region}", "200") == 1
+    assert count("/predict/{region}", "404") == 1
+    assert count("/predict/{region}", "503") == 1
+    assert count("otra", "404") == 1  # una dirección inventada no crea una serie nueva
+    assert len(caplog.records) == 4  # /health no se mide ni se registra
+    lookups = "feature_lookups_total"
+    assert registry.get_sample_value(lookups, {"region": "ERCO", "result": "hit"}) == 1
+    assert registry.get_sample_value(lookups, {"region": "PJM", "result": "miss"}) == 1
+
+
+def test_monitoring_metrics_come_from_redis(measured, registry, server):
+    hour = datetime.now(UTC) - timedelta(hours=2)
+    server.hashes |= {
+        "metrics:data_hour": {"ERCO": hour.strftime("%Y-%m-%dT%H:%M:%SZ")},
+        "metrics:prediction_mape_24h": {"ERCO": "4.5"},
+        "metrics:feature_drift_share": {"ERCO": "0.6"},
+        "metrics:feature_drift_score": {"ERCO:temp_fc_c": "1.7"},
+    }
+    erco = {"region": "ERCO"}
+    assert registry.get_sample_value("feature_age_seconds", erco) == pytest.approx(7200, abs=30)
+    assert registry.get_sample_value("prediction_mape_24h_pct", erco) == 4.5
+    assert registry.get_sample_value("feature_drift_share", erco) == 0.6
+    assert registry.get_sample_value("feature_drift_score", erco | {"column": "temp_fc_c"}) == 1.7
+    assert registry.get_sample_value("model_backtest_mape_pct", erco) == 3.07
+
+    server.down = True  # las métricas que no dependen de Redis se siguen publicando
+    assert registry.get_sample_value("feature_age_seconds", erco) is None
+    assert registry.get_sample_value("model_backtest_mape_pct", erco) == 3.07
 
 
 def test_openapi_did_not_change(client):

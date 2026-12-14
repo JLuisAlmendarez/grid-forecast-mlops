@@ -19,5 +19,6 @@ __pycache__/
 # Credenciales del AKS (make kube)
 .kube/
 
-# El champion que baja training.champion para la imagen de la API
+# El champion y su referencia de drift, que baja training.champion para las imágenes
 /models/champion.onnx
+/models/reference.parquet

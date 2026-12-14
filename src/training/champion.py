@@ -1,8 +1,9 @@
-"""Descarga del registro el modelo champion y le escribe su versión, para la imagen de la API."""
+"""Descarga del registro el modelo champion y su referencia de drift, para las imágenes."""
 # pyright: basic
 
 import argparse
 import hashlib
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -11,38 +12,43 @@ import onnx
 from mlflow import MlflowClient
 from mlflow.store.artifact.artifact_repository_registry import get_artifact_repository
 
-from training.register import champion
+from features.regions import REGIONS
+from training.register import REFERENCE_ARTIFACT, champion
 
 
-def stamp(content: bytes, version: str) -> bytes:
+def stamp(content: bytes, version: str, backtest_mape: dict[str, float]) -> bytes:
     """La versión solo se conoce después de registrar, por eso no viene desde el export."""
     proto = onnx.load_model_from_string(content)
-    entry = proto.metadata_props.add()
-    entry.key, entry.value = "model_version", version
+    metadata = {"model_version": version, "backtest_mape": json.dumps(backtest_mape)}
+    for key, value in metadata.items():
+        entry = proto.metadata_props.add()
+        entry.key, entry.value = key, value
     return proto.SerializeToString()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    output: Path = parser.parse_args().output
+    parser.add_argument("folder", type=Path, help="donde quedan champion.onnx y reference.parquet")
+    folder: Path = parser.parse_args().folder
 
     client = MlflowClient()
     current = champion(client)
     if current is None:
         raise SystemExit("no hay un modelo champion registrado")
-    with tempfile.TemporaryDirectory() as folder:
-        uri = client.get_run(current.run_id).info.artifact_uri or ""
-        content = Path(
-            get_artifact_repository(uri).download_artifacts("model/model.onnx", folder)
-        ).read_bytes()
-    if hashlib.md5(content).hexdigest() != current.tags["model_md5"]:
-        raise SystemExit("el modelo descargado no es el que se registró")
+    run = client.get_run(current.run_id)
+    artifacts = get_artifact_repository(run.info.artifact_uri or "")
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as temporary:
+        content = Path(artifacts.download_artifacts("model/model.onnx", temporary)).read_bytes()
+        if hashlib.md5(content).hexdigest() != current.tags["model_md5"]:
+            raise SystemExit("el modelo descargado no es el que se registró")
+        reference = Path(artifacts.download_artifacts(REFERENCE_ARTIFACT, temporary)).read_bytes()
 
     version = f"v{current.version}"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(stamp(content, version))
-    print(f"champion {version} en {output}")
+    backtest_mape = {code: run.data.metrics[f"{code}_mape_model"] for code in REGIONS}
+    (folder / "champion.onnx").write_bytes(stamp(content, version, backtest_mape))
+    (folder / "reference.parquet").write_bytes(reference)
+    print(f"champion {version} en {folder}")
     if github_output := os.environ.get("GITHUB_OUTPUT"):
         with open(github_output, "a") as file:
             file.write(f"version={version}\n")
