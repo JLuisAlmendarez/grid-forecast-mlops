@@ -9,7 +9,7 @@ Cada predicción debe poder rastrearse hasta el entrenamiento, el commit y los d
 
 ## Decisión
 
-Un workspace de Azure ML se usa solo como servidor de MLflow. El entrenamiento corre en GitHub Actions, que entra con OIDC, y no se usa el cómputo ni los endpoints de Azure ML.
+Un workspace de Azure ML se usa solo como servidor de MLflow. El entrenamiento corre con DVC, en la máquina local o en GitHub Actions; el registro lo hace GitHub Actions, que entra con OIDC. No se usa el cómputo ni los endpoints de Azure ML.
 
 - DVC dice qué datos y qué código produjeron un modelo. MLflow guarda sus métricas y decide cuál se despliega.
 - El modelo desplegado es el que señala la etiqueta `champion` de `demand-forecaster`. Se cambia al final del registro, así que un registro a medias no afecta al modelo en uso.

@@ -165,6 +165,17 @@ DVC encadena las etapas y guarda la versión de los datos junto con el commit. S
 | `evaluate` | Mide el error con 12 meses de backtesting |
 | `export` | Convierte el modelo a ONNX y lo rechaza si no cumple los mínimos |
 
+### Qué papel tiene cada herramienta
+
+| Herramienta | Qué hace |
+| --- | --- |
+| **scikit-learn** | Entrena el modelo, en una computadora normal o en GitHub Actions |
+| **DVC** | Ordena las etapas y guarda la versión de los datos |
+| **MLflow** | Registra parámetros, métricas y modelos, y señala cuál es el `champion` |
+| **Azure ML** | Hospeda ese MLflow, para que siga ahí cuando se destruye el clúster |
+
+Azure ML no pone el cómputo: entrenar tarda minutos en un procesador, así que no hace falta pagar máquinas en la nube. El porqué está en el [ADR 0004](docs/adr/0004-mlflow-en-azure-ml.md).
+
 ### Cómo se evalúa
 
 Partir los datos al azar mezclaría pasado y futuro. En su lugar se simula lo que habría pasado en la vida real, mes por mes, de diciembre de 2025 a noviembre de 2026:
