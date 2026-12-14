@@ -1,0 +1,24 @@
+name: encendido-programado
+
+# Enciende el AKS una sola vez: el 14 de diciembre de 2026 hacia las 07:00 de CDMX (13:00 UTC).
+# Sale unos minutos antes porque GitHub suele atrasar lo programado. Se apaga con `make down` o con el
+# destroy nocturno de tofu-aks. Después de usarlo se borra este archivo.
+
+on:
+  schedule:
+    - cron: "47 12 14 12 *"
+
+permissions:
+  actions: write # lanzar tofu-aks
+
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Encender
+        run: |
+          # El cron no lleva año: sin esto se repetiría cada diciembre.
+          [[ "$(date -u +%F)" == "2026-12-14" ]] || { echo "No es la fecha"; exit 0; }
+          gh workflow run tofu-aks.yml --ref main -f action=up --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
