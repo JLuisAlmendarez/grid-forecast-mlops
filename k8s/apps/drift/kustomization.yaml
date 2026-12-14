@@ -8,4 +8,4 @@ resources:
 images:
   - name: drift
     newName: ghcr.io/jluisalmendarez/grid-forecast-drift
-    newTag: pendiente
+    newTag: e9769d39e073d89db450d5a62e458b489e722430-v1
