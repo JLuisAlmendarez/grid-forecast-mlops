@@ -81,6 +81,8 @@ La alerta de frescura con el CronJob pausado:
 
 El drift de las features lo mide Evidently cada día y en cada encendido: compara las últimas 24 horas servidas con las mismas semanas del año anterior. El umbral es una distancia de Wasserstein de 1.5 desviaciones estándar. En un año de datos buenos daría avisos falsos cerca del 6% de los días, y detecta 91% de los días con la demanda inflada 30%.
 
+La primera medición con datos acumulados en el AKS (14 de diciembre de 2026, 12 horas) disparó `DriftDeFeatures` en NYIS, con 56% de las features. Era un cambio real: el pronóstico promedio era de 15 °C, contra 0 °C en las mismas semanas de 2025, y la demanda media de 24 horas era 14% menor.
+
 El dashboard y las alertas son código (`k8s/apps/observability`). `k8s/validate.sh` prueba cada alerta con series inventadas.
 
 ## Capturas
@@ -100,7 +102,7 @@ El dashboard y las alertas son código (`k8s/apps/observability`). `k8s/validate
 
 ## Limitaciones
 
-- **El error real y el drift necesitan horas de uso.** Una predicción se compara 24 horas después, y el drift pide 12 horas de features en los últimos 7 días. Con un clúster que se enciende por ratos, esos paneles suelen estar vacíos. Las dos mediciones se probaron en local, con features de la historia y predicciones simuladas, y no con datos acumulados en el AKS.
+- **El error real y el drift necesitan horas de uso.** Una predicción se compara 24 horas después, y el drift pide 12 horas de features en los últimos 7 días. Con un clúster que se enciende por ratos, esos paneles suelen estar vacíos. El drift ya se midió con datos del AKS; el error real solo se ha probado en local, con predicciones simuladas.
 - **El modelo no le gana siempre a la EIA.** En ERCO, MISO y NYIS el pronóstico oficial es mejor.
 - **Solo 5 regiones, con una temperatura por región.** No usa viento, sol ni precios.
 - **Redis tiene una sola réplica.** Si se cae, `/predict` responde 503 hasta que vuelve.
